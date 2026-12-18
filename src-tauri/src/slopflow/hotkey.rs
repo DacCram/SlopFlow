@@ -110,7 +110,9 @@ pub fn start(app: &AppHandle, cfg: PttConfig) -> Option<PttRuntime> {
     let hook = match KeyboardHook::install(cfg, Box::new(move |input| hook_shared.feed(input))) {
         Ok(hook) => hook,
         Err(e) => {
-            log::error!("SlopFlow PTT: Caps Lock hook not installed ({e}); Handy shortcuts still work");
+            log::error!(
+                "SlopFlow PTT: Caps Lock hook not installed ({e}); Handy shortcuts still work"
+            );
             return None;
         }
     };

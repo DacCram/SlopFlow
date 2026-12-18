@@ -8,12 +8,15 @@
 //! * [`meter`] — live `LevelMeter` with a slow noise-floor tracker for SNR.
 //! * [`vad_gate`] — Silero probabilities + `VadParams` -> speech span with pre-pad/hangover and
 //!   silence rejection.
+//! * [`stream`] — the conditioning chain in causal per-frame form for the capture hot path
+//!   (live decode and VAD never see a finished utterance), plus raw utterance statistics.
 //! * [`hfp_sim`] — deterministic CVSD/mSBC/quiet/mumble degradation for tests and benchmarks.
 
 pub mod conditioning;
 pub mod hfp_sim;
 pub mod meter;
 pub mod preroll;
+pub mod stream;
 pub mod vad_gate;
 
 /// Sample rate of every buffer handled by this module.

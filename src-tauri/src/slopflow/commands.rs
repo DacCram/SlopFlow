@@ -9,7 +9,9 @@
 //! hand-mirrored types in `src/slopflow/types.ts`.
 
 use super::{SlopFlowRuntime, SlopFlowState};
-use slopflow_core::contracts::{Diagnostics, MicStatus, CONTRACT_VERSION};
+use slopflow_core::contracts::{
+    Diagnostics, EndpointIdentity, MicProfile, MicStatus, CONTRACT_VERSION,
+};
 use slopflow_core::settings::SlopFlowSettings;
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, Manager, State, Wry};
@@ -27,6 +29,8 @@ where
         slopflow_get_settings,
         slopflow_set_settings,
         slopflow_get_diagnostics,
+        slopflow_list_mics,
+        slopflow_set_mic_profile,
     ];
     move |invoke: Invoke<Wry>| {
         if invoke.message.command().starts_with(PREFIX) {
@@ -59,6 +63,7 @@ pub fn slopflow_set_settings(
         .settings
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = settings.clone();
+    super::audio::publish(&settings);
     Ok(settings)
 }
 
@@ -80,4 +85,28 @@ pub fn slopflow_get_diagnostics(app: AppHandle, state: State<'_, SlopFlowState>)
         hook_active,
         ..Default::default()
     }
+}
+
+/// Capture endpoints with Bluetooth/HFP classification (empty on non-Windows).
+#[tauri::command]
+pub fn slopflow_list_mics() -> Result<Vec<EndpointIdentity>, String> {
+    #[cfg(windows)]
+    {
+        slopflow_win::audio_endpoints::list_capture().map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        Ok(Vec::new())
+    }
+}
+
+/// Switch the active mic profile (AirPods HFP / wired wideband / generic) and persist it.
+#[tauri::command]
+pub fn slopflow_set_mic_profile(
+    state: State<'_, SlopFlowState>,
+    profile: MicProfile,
+) -> Result<SlopFlowSettings, String> {
+    let mut settings = state.settings();
+    settings.mic.active_profile = profile;
+    slopflow_set_settings(state, settings)
 }

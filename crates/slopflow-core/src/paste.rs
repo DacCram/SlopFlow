@@ -94,7 +94,9 @@ pub fn decide_with(
     if now.hwnd == 0 {
         return withhold(WithholdReason::NoTarget);
     }
-    if press_ctx.is_sensitive() || now.is_password_focus {
+    // Only a password field blocks the paste. Private windows and excluded apps still get
+    // their text; `is_sensitive()` governs what is stored and learned, not what is pasted.
+    if press_ctx.is_password || now.is_password_focus {
         return withhold(WithholdReason::PasswordField);
     }
     if focus_changed(press_ctx, now) {
@@ -213,19 +215,29 @@ mod tests {
     }
 
     #[test]
-    fn private_and_excluded_are_sensitive() {
+    fn password_at_press_withholds() {
+        let mut c = ctx();
+        c.is_password = true;
+        assert_eq!(
+            reason(decide(&c, &fg(), PasteMethod::CtrlV, "x")),
+            WithholdReason::PasswordField
+        );
+    }
+
+    #[test]
+    fn private_and_excluded_still_paste() {
         let mut c = ctx();
         c.is_private = true;
-        assert_eq!(
-            reason(decide(&c, &fg(), PasteMethod::CtrlV, "x")),
-            WithholdReason::PasswordField
-        );
+        assert!(matches!(
+            decide(&c, &fg(), PasteMethod::CtrlV, "x"),
+            PasteDecision::Paste { .. }
+        ));
         let mut c = ctx();
         c.is_excluded = true;
-        assert_eq!(
-            reason(decide(&c, &fg(), PasteMethod::CtrlV, "x")),
-            WithholdReason::PasswordField
-        );
+        assert!(matches!(
+            decide(&c, &fg(), PasteMethod::CtrlV, "x"),
+            PasteDecision::Paste { .. }
+        ));
     }
 
     #[test]

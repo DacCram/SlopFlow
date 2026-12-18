@@ -4,21 +4,25 @@
 //! four one-line hooks — `mod slopflow;`, `slopflow::init(app)` in setup (all modes),
 //! `slopflow::start(&app_handle)` after Handy's core init (interactive app only, never the
 //! headless CLI), and `slopflow::commands::wrap_invoke_handler(..)` around Handy's specta
-//! invoke handler.
+//! invoke handler. `actions.rs` has two more: `pipeline::begin_session` at the top of
+//! `TranscribeAction::start` and `paste_guard::paste` in place of `utils::paste`.
 //! SlopFlow commands are deliberately kept out of `tauri-specta` (and so out of the generated
 //! `src/bindings.ts`); their TypeScript types are mirrored by hand in `src/slopflow/types.ts`.
 //!
 //! Seams (line numbers from docs/HANDY_AUDIT.md, Handy v0.10.3):
-//! * hotkey      -> `TranscriptionCoordinator::send_input` (transcription_coordinator.rs:659),
-//!                  cancel via `utils::cancel_current_operation` (utils.rs:221).
-//! * pipeline    -> five calls inside `TranscribeAction::{start,stop}` (actions.rs:517, 700-1050):
-//!                  begin_session (context capture), condition_audio, cleanup, validate, learn.
-//! * audio_hold  -> replaces the hard-coded 30 s `STREAM_IDLE_TIMEOUT` (managers/audio.rs:21).
-//! * paste_guard -> wraps `clipboard::paste` (clipboard.rs:902).
-//! * ui          -> overlay "Connecting mic…" state + tray quality-mode items.
+//! * hotkey: `TranscriptionCoordinator::send_input` (transcription_coordinator.rs:659);
+//!   cancel via `utils::cancel_current_operation` (utils.rs:221).
+//! * pipeline: calls inside `TranscribeAction::{start,stop}` (actions.rs:517, 700-1050):
+//!   begin_session (press snapshot), then cleanup, validate and learn as they land.
+//! * audio: per-frame conditioning in `CaptureSink::process_chunk` and the preset's VAD
+//!   threshold in `create_detector` (managers/audio.rs).
+//! * audio_hold: replaces the hard-coded 30 s `STREAM_IDLE_TIMEOUT` (managers/audio.rs:21).
+//! * paste_guard: wraps `clipboard::paste` (clipboard.rs:902).
+//! * ui: overlay "Connecting mic…" state + tray quality-mode items.
 //!
 //! Keep every Handy-file edit to a one-line call into this module (upstream-merge rule).
 
+pub mod audio;
 pub mod audio_hold;
 pub mod commands;
 #[cfg(windows)]
@@ -86,6 +90,7 @@ pub fn init(app: &tauri::App) {
             SlopFlowSettings::default()
         }
     };
+    audio::publish(&settings);
     app.manage(SlopFlowState {
         paths,
         settings: Mutex::new(settings),
@@ -118,10 +123,12 @@ impl SlopFlowRuntime {
 pub fn start(app: &AppHandle) {
     #[cfg_attr(not(windows), allow(unused_mut))]
     let mut runtime = SlopFlowRuntime::default();
+    let settings = app.state::<SlopFlowState>().settings();
+    paste_guard::ensure_reliable_paste(app, settings.paste.exclude_from_clipboard_history);
+    audio_hold::ensure_lazy_close(app);
     #[cfg(windows)]
     {
-        let cfg = app.state::<SlopFlowState>().settings().ptt;
-        runtime.ptt = hotkey::start(app, cfg);
+        runtime.ptt = hotkey::start(app, settings.ptt);
     }
     app.manage(runtime);
 }

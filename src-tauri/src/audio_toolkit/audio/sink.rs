@@ -92,6 +92,7 @@ pub struct CaptureSink {
     ready: Option<mpsc::Sender<()>>,
     samples: Vec<f32>,
     heard_sound: bool,
+    conditioner: crate::slopflow::audio::FrameConditioner,
 }
 
 /// Spectrum window at 16 kHz: 32 ms, near the overlay's ~30 Hz refresh.
@@ -128,6 +129,7 @@ impl CaptureSink {
             ready: Some(ready),
             samples: Vec::new(),
             heard_sound: false,
+            conditioner: crate::slopflow::audio::FrameConditioner::for_recording(),
         }
     }
 
@@ -178,8 +180,9 @@ impl Sink for CaptureSink {
             self.heard_sound = true;
         }
 
+        let padded = self.conditioner.apply(chunk.samples);
         // Mono by construction: the recorder mixes down or picks one channel.
-        let real = &chunk.samples[..chunk.valid_frames];
+        let real = &padded[..chunk.valid_frames];
         if let Some(levels) = self.visualizer.feed(real) {
             (self.on_levels)(levels);
         }
@@ -194,8 +197,8 @@ impl Sink for CaptureSink {
         match self
             .vad
             .detector
-            .push_frame(chunk.samples)
-            .unwrap_or(VadFrame::Speech(chunk.samples))
+            .push_frame(padded)
+            .unwrap_or(VadFrame::Speech(padded))
         {
             VadFrame::Speech(frame) => Self::emit(&mut self.samples, &self.on_audio, frame),
             VadFrame::Noise => {}

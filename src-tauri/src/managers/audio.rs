@@ -440,8 +440,11 @@ pub fn create_detector(
                 )
                 .map_err(|e| anyhow::anyhow!("Failed to resolve VAD path: {e}"))?;
             Box::new(
-                SileroVad::new(vad_path, SILERO_VAD_THRESHOLD)
-                    .map_err(|e| anyhow::anyhow!("Failed to create SileroVad: {e}"))?,
+                SileroVad::new(
+                    vad_path,
+                    crate::slopflow::audio::silero_threshold(SILERO_VAD_THRESHOLD),
+                )
+                .map_err(|e| anyhow::anyhow!("Failed to create SileroVad: {e}"))?,
             )
         }
         VadBackend::Earshot => Box::new(
@@ -478,7 +481,10 @@ fn create_capture_vad(
 ) -> Result<CaptureVad, anyhow::Error> {
     let smoothed_vad = create_smoothed_detector(backend, app_handle)?;
     let frame_samples = smoothed_vad.frame_samples();
-    let offline_hangover_frames = frames_for_duration_ms(VAD_OFFLINE_HANGOVER_MS, frame_samples);
+    let offline_hangover_frames = frames_for_duration_ms(
+        crate::slopflow::audio::hangover_ms(VAD_OFFLINE_HANGOVER_MS),
+        frame_samples,
+    );
     let streaming_hangover_frames =
         frames_for_duration_ms(VAD_STREAMING_HANGOVER_MS, frame_samples);
 
@@ -785,7 +791,8 @@ impl AudioRecordingManager {
         let gen = self.close_generation.fetch_add(1, Ordering::SeqCst) + 1;
         let app = self.app_handle.clone();
         std::thread::spawn(move || {
-            std::thread::sleep(STREAM_IDLE_TIMEOUT);
+            let idle = crate::slopflow::audio_hold::idle_timeout(&app, STREAM_IDLE_TIMEOUT);
+            std::thread::sleep(idle);
             let rm = app.state::<Arc<AudioRecordingManager>>();
             // Hold state lock across the check AND close to serialize against
             // try_start_recording, preventing a race where the stream is closed
@@ -796,10 +803,7 @@ impl AudioRecordingManager {
             {
                 // stop_microphone_stream does not acquire the state lock,
                 // so holding it here is safe (no deadlock).
-                info!(
-                    "Closing idle microphone stream after {:?}",
-                    STREAM_IDLE_TIMEOUT
-                );
+                info!("Closing idle microphone stream after {:?}", idle);
                 rm.stop_microphone_stream();
             }
         });
