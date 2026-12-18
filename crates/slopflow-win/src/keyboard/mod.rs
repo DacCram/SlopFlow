@@ -4,12 +4,14 @@
 //! that would are `#[ignore]`d.
 
 mod hook;
+mod repeat;
 mod session;
 mod watchdog;
 
 pub use hook::{KeyboardHook, PttCallback};
+pub use repeat::RepeatTracker;
 pub use session::SessionWatcher;
-pub use watchdog::Watchdog;
+pub use watchdog::{KeyProbe, Watchdog};
 
 use slopflow_core::contracts::{Millis, SLOPFLOW_INJECTED_TAG};
 use std::sync::OnceLock;
@@ -36,7 +38,8 @@ pub fn state_is_toggled(state: i16) -> bool {
     state & 1 != 0
 }
 
-/// Is the key physically down right now (independent of the message queue)?
+/// Is the key physically down right now (independent of the message queue)? Blind to a key
+/// that a low-level hook swallows — use `KeyboardHook::physically_down` for the PTT key.
 pub fn is_key_physically_down(vk: u32) -> bool {
     // SAFETY: plain query call, no pointers.
     state_is_down(unsafe { GetAsyncKeyState(vk as i32) })

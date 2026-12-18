@@ -1,16 +1,19 @@
-//! Optional dedicated `WH_KEYBOARD_LL` hook for the PTT key. Prefer driving `PttMachine` from
-//! handy-keys; use this only if hardware testing shows a gap (see docs/DECISIONS.md D-08).
+//! The dedicated `WH_KEYBOARD_LL` hook that owns the PTT key (docs/DECISIONS.md D-08:
+//! handy-keys never binds Caps Lock). It also feeds a [`RepeatTracker`] from the key's
+//! auto-repeat stream, which is the only way to tell a held-but-swallowed key from one whose
+//! key-up was lost ([`KeyboardHook::physically_down`]).
 //!
 //! The callback runs on the hook thread inside the OS hook timeout: keep it fast (feed the
 //! machine, push actions to a channel, return the verdict). Only one hook may be installed
 //! per process.
 
 use super::monotonic_ms;
+use super::repeat::RepeatTracker;
 use slopflow_core::contracts::{
-    HookVerdict, Modifiers, PttConfig, PttInput, SLOPFLOW_INJECTED_TAG,
+    HookVerdict, Millis, Modifiers, PttConfig, PttInput, SLOPFLOW_INJECTED_TAG,
 };
 use std::sync::mpsc;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use windows::Win32::Foundation::{HINSTANCE, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -32,6 +35,21 @@ struct Ctx {
 }
 
 static CTX: RwLock<Option<Arc<Ctx>>> = RwLock::new(None);
+static TRACKER: Mutex<Option<RepeatTracker>> = Mutex::new(None);
+
+/// Update the repeat tracker with one real (non-injected) key event.
+fn track(vk: u32, ptt_vk: u32, down: bool, t: Millis) {
+    if let Ok(mut guard) = TRACKER.lock() {
+        if let Some(tracker) = guard.as_mut() {
+            match (vk == ptt_vk, down) {
+                (true, true) => tracker.on_ptt_down(t),
+                (true, false) => tracker.on_ptt_up(),
+                (false, true) => tracker.on_other_key_down(),
+                (false, false) => {}
+            }
+        }
+    }
+}
 
 pub struct KeyboardHook {
     thread_id: u32,
@@ -94,6 +112,11 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
             let down = matches!(msg, WM_KEYDOWN | WM_SYSKEYDOWN);
             let up = matches!(msg, WM_KEYUP | WM_SYSKEYUP);
             if down || up {
+                let injected =
+                    kb.flags.0 & LLKHF_INJECTED.0 != 0 || kb.dwExtraInfo == SLOPFLOW_INJECTED_TAG;
+                if !injected {
+                    track(kb.vkCode, ctx.vk, down, monotonic_ms());
+                }
                 let mods = if kb.vkCode == ctx.vk {
                     modifiers_now()
                 } else {
@@ -129,6 +152,9 @@ impl KeyboardHook {
                 vk: cfg.vk,
                 cb: callback,
             }));
+        }
+        if let Ok(mut t) = TRACKER.lock() {
+            *t = Some(RepeatTracker::from_system());
         }
         let (tx, rx) = mpsc::channel::<Result<u32, String>>();
         let thread = std::thread::Builder::new()
@@ -175,6 +201,20 @@ impl KeyboardHook {
         if let Ok(mut g) = CTX.write() {
             *g = None;
         }
+        if let Ok(mut t) = TRACKER.lock() {
+            *t = None;
+        }
+    }
+
+    /// Whether the PTT key is still physically held, judged from the hook's own auto-repeat
+    /// stream (see [`RepeatTracker`]). `true` when there is no evidence either way. Use this as
+    /// the watchdog probe while the hook swallows the key.
+    pub fn physically_down(now: Millis) -> bool {
+        TRACKER
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(|t| t.physically_down(now)))
+            .unwrap_or(true)
     }
 }
 

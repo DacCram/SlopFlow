@@ -1,13 +1,21 @@
 //! Stuck-key watchdog: emits `PttInput::WatchdogTick` every ~100 ms while armed.
+//!
+//! `physically_down` comes from a caller-supplied probe. With our own hook swallowing the
+//! key that must be [`super::KeyboardHook::physically_down`] (the OS cannot see a swallowed
+//! key, docs/DECISIONS.md D-08); [`super::is_key_physically_down`] is only valid for keys
+//! the hook passes through.
 
-use super::{is_key_physically_down, monotonic_ms};
-use slopflow_core::contracts::PttInput;
+use super::monotonic_ms;
+use slopflow_core::contracts::{Millis, PttInput};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
 pub const TICK_MS: u64 = 100;
+
+/// "Is the PTT key physically down at `now`?"
+pub type KeyProbe = Box<dyn Fn(Millis) -> bool + Send + Sync>;
 
 pub struct Watchdog {
     armed: Arc<AtomicBool>,
@@ -18,7 +26,7 @@ pub struct Watchdog {
 impl Watchdog {
     /// Spawn the helper thread (initially disarmed). `on_tick` is called on that thread and
     /// should just forward the input to the `PttMachine`.
-    pub fn new(vk: u32, on_tick: Box<dyn Fn(PttInput) + Send + Sync>) -> Self {
+    pub fn new(probe: KeyProbe, on_tick: Box<dyn Fn(PttInput) + Send + Sync>) -> Self {
         let armed = Arc::new(AtomicBool::new(false));
         let stop = Arc::new(AtomicBool::new(false));
         let (a, s) = (armed.clone(), stop.clone());
@@ -28,9 +36,10 @@ impl Watchdog {
                 while !s.load(Ordering::Acquire) {
                     std::thread::sleep(Duration::from_millis(TICK_MS));
                     if a.load(Ordering::Acquire) && !s.load(Ordering::Acquire) {
+                        let t = monotonic_ms();
                         on_tick(PttInput::WatchdogTick {
-                            t: monotonic_ms(),
-                            physically_down: is_key_physically_down(vk),
+                            t,
+                            physically_down: probe(t),
                         });
                     }
                 }
@@ -75,9 +84,8 @@ mod tests {
     fn ticks_only_while_armed_and_stops_on_drop() {
         let n = Arc::new(AtomicUsize::new(0));
         let n2 = n.clone();
-        // vk 0 is never "down"; only reads key state, injects nothing.
         let w = Watchdog::new(
-            0,
+            Box::new(|_| false),
             Box::new(move |_| {
                 n2.fetch_add(1, Ordering::SeqCst);
             }),

@@ -77,15 +77,37 @@ Tradeoff: two settings stores, but zero merge conflicts in Handy's 2,000-line `s
 `bindings.ts` regeneration for every SlopFlow field. The audit's alternative (one nested
 `slopflow` field) remains possible if the UI benefits from a single store.
 
-## D-08 Push-to-talk: reuse `handy-keys` first, dedicated hook only if needed — PENDING-HW
+## D-08 Push-to-talk: dedicated `slopflow-win::keyboard` hook owns Caps Lock — DECIDED (LED check PENDING-HW)
 
 Audit finding: `handy-keys` 0.3.5 already runs a blocking `WH_KEYBOARD_LL` hook and accepts a
 bare `capslock` binding (swallows down+up, de-duplicates auto-repeat). Missing vs. our spec:
-Shift+Caps escape hatch, double-tap toggle, `GetAsyncKeyState` watchdog, short-tap (<180 ms)
-silent cancel, explicit LED verification. Plan: implement the pure `ptt::PttMachine` (all edge
-cases, unit-tested), then on hardware decide whether to (a) drive it from `handy-keys` events or
-(b) install `slopflow-win::keyboard` as the single Caps Lock hook. Verify on device: LED never
-toggles, Caps state never flips, UAC/lock recovery.
+Shift+Caps escape hatch, double-tap toggle, stuck-key watchdog, short-tap (<180 ms) silent
+cancel, explicit LED verification.
+
+Measured on the target PC (2026-12-18, probe in `C:\dev\slopflow-bench\probe`, a
+`WH_KEYBOARD_LL` hook that swallows VK_CAPITAL vs. one that passes it through):
+
+| Hook verdict | `GetAsyncKeyState(VK_CAPITAL)` while held | Raw Input `WM_INPUT` events | Caps toggle state changed |
+|---|---|---|---|
+| swallow | never "down" | 0 | no |
+| pass through | "down" | 2 | yes |
+
+So once a low-level hook swallows the key, neither `GetAsyncKeyState` nor Raw Input can see
+it: a watchdog built on either is blind. `handy-keys` also hides auto-repeat from its
+callers and its modifier matching is exact, so a key-up after Shift is pressed mid-hold is
+reported against a different binding.
+
+**Decision:** `slopflow-win::keyboard::KeyboardHook` is the single Caps Lock hook and drives
+`slopflow_core::ptt::PttMachine`. `handy-keys` keeps every other binding; SlopFlow never binds
+`capslock` in `handy-keys`. Shift+Caps is passed through untouched (Windows toggles Caps Lock
+normally). The stuck-key watchdog uses the hook's own auto-repeat stream: while Caps is held
+Windows repeats key-downs at `SPI_GETKEYBOARDDELAY`/`SPI_GETKEYBOARDSPEED`, so the watchdog
+arms only after a repeat has been seen in the current hold and synthesizes a release when
+repeats stop for longer than delay + margin; before the first repeat it relies on key-up and
+`max_hold_ms`. A `GetAsyncKeyState` "down" reading while we believe the hook swallows the key
+means the hook was silently removed (Windows drops hooks that exceed `LowLevelHooksTimeout`)
+and triggers a reinstall. Still to verify on device: Caps LED never toggles while dictating,
+Shift+Caps toggles real Caps Lock, Win+L mid-hold cancels.
 
 ## D-09 Audio pipeline for AirPods HFP — DECIDED design, PENDING-HW tuning
 
