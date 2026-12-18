@@ -11,6 +11,9 @@
 //! and `CanUploadToCloudClipboard=0` and restores the user's clipboard on read receipts);
 //! [`ensure_reliable_paste`] turns it on when SlopFlow's `exclude_from_clipboard_history`
 //! setting asks for it.
+//!
+//! After a successful paste it remembers the target window and length (for the "scratch
+//! that" spoken command) and hands the dictation to `learn` (history row + edit observer).
 
 use crate::clipboard::PasteOutcome;
 use crate::settings::{get_settings, write_settings, PasteMethod as HandyPasteMethod};
@@ -46,7 +49,48 @@ pub fn paste(text: String, app: AppHandle) -> Result<PasteOutcome, String> {
             other => Err(format!("paste withheld by SlopFlow: {other:?}")),
         };
     }
-    crate::clipboard::paste(text, app)
+    let result = crate::clipboard::paste(text.clone(), app.clone());
+    if matches!(result, Ok(PasteOutcome::Pasted)) {
+        on_pasted(&app, &text);
+    }
+    result
+}
+
+/// The target and length of the last successful paste.
+#[cfg(windows)]
+static LAST_PASTE: std::sync::Mutex<Option<(u64, usize)>> = std::sync::Mutex::new(None);
+
+fn on_pasted(app: &AppHandle, text: &str) {
+    #[cfg(windows)]
+    {
+        let trailing = usize::from(get_settings(app).append_trailing_space);
+        let chars = text.chars().filter(|&c| c != '\r').count() + trailing;
+        let hwnd = super::pipeline::press_context()
+            .map(|c| c.hwnd)
+            .filter(|&h| h != 0)
+            .or_else(|| slopflow_win::focus::foreground_info().map(|f| f.hwnd));
+        if let (Some(hwnd), Ok(mut last)) = (hwnd, LAST_PASTE.lock()) {
+            *last = Some((hwnd, chars));
+        }
+    }
+    super::learn::on_pasted(app, text);
+}
+
+/// Is the current foreground still the press target, and safe to send keys to?
+#[cfg(windows)]
+pub fn target_accepts_keys(app: &AppHandle) -> bool {
+    withhold_reason(app, "x").is_none()
+}
+
+/// Length of the last paste, if the foreground is still the window it went into (and keys
+/// may be sent there). Consumed: a second "scratch that" does nothing.
+#[cfg(windows)]
+pub fn last_paste_chars_in_target(app: &AppHandle) -> Option<usize> {
+    const MAX_SCRATCH_CHARS: usize = 4000;
+    let (hwnd, chars) = LAST_PASTE.lock().ok()?.take()?;
+    let now = slopflow_win::focus::foreground_info()?;
+    let ok = now.hwnd == hwnd && !now.is_password_focus && target_accepts_keys(app);
+    (ok && chars <= MAX_SCRATCH_CHARS).then_some(chars)
 }
 
 #[cfg(windows)]

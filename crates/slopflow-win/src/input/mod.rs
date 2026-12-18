@@ -65,10 +65,42 @@ fn send(inputs: &[INPUT]) -> bool {
 /// Send the paste chord for `method`. Returns `false` if the method is not a chord or Windows
 /// did not accept every event (e.g. blocked by UIPI).
 pub fn send_paste_chord(method: PasteMethod) -> bool {
-    let Some(seq) = chord_sequence(method) else {
-        return false;
-    };
-    let inputs: Vec<INPUT> = seq
+    match chord_sequence(method) {
+        Some(seq) => send_steps(&seq),
+        None => false,
+    }
+}
+
+const VK_Z: u16 = 0x5A;
+const VK_BACK: u16 = 0x08;
+
+/// Ctrl+Z, for the "undo that" spoken command.
+pub fn undo_sequence() -> Vec<KeyStep> {
+    chord(&[VK_CONTROL.0], VK_Z)
+}
+
+/// `count` Backspace presses, for "scratch that" (removing the previous dictation).
+pub fn backspace_sequence(count: usize) -> Vec<KeyStep> {
+    (0..count)
+        .flat_map(|_| {
+            [
+                KeyStep {
+                    vk: VK_BACK,
+                    up: false,
+                },
+                KeyStep {
+                    vk: VK_BACK,
+                    up: true,
+                },
+            ]
+        })
+        .collect()
+}
+
+/// Send a key sequence built by this module. Returns `false` if Windows did not accept
+/// every event (e.g. blocked by UIPI).
+pub fn send_steps(steps: &[KeyStep]) -> bool {
+    let inputs: Vec<INPUT> = steps
         .iter()
         .map(|s| {
             key_input(
@@ -149,6 +181,39 @@ pub fn type_unicode(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn undo_is_ctrl_z_balanced() {
+        let seq = undo_sequence();
+        assert_eq!(
+            seq.first(),
+            Some(&KeyStep {
+                vk: VK_CONTROL.0,
+                up: false
+            })
+        );
+        assert_eq!(
+            seq.last(),
+            Some(&KeyStep {
+                vk: VK_CONTROL.0,
+                up: true
+            })
+        );
+        assert!(seq.contains(&KeyStep {
+            vk: VK_Z,
+            up: false
+        }));
+    }
+
+    #[test]
+    fn backspaces_are_press_release_pairs() {
+        let seq = backspace_sequence(3);
+        assert_eq!(seq.len(), 6);
+        assert!(seq
+            .chunks(2)
+            .all(|p| !p[0].up && p[1].up && p[0].vk == VK_BACK));
+        assert!(backspace_sequence(0).is_empty());
+    }
+
     use super::*;
 
     fn s(vk: u16, up: bool) -> KeyStep {

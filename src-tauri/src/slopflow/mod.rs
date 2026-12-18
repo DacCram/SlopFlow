@@ -27,6 +27,8 @@ pub mod audio_hold;
 pub mod commands;
 #[cfg(windows)]
 pub mod hotkey;
+pub mod learn;
+pub mod llm;
 pub mod modes;
 pub mod paste_guard;
 pub mod pipeline;

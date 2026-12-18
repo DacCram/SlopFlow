@@ -8,10 +8,13 @@
 //! `src/bindings.ts` stays byte-identical to upstream Handy's; the frontend uses the
 //! hand-mirrored types in `src/slopflow/types.ts`.
 
+use super::learn::with_store;
 use super::{SlopFlowRuntime, SlopFlowState};
 use slopflow_core::contracts::{
-    Diagnostics, EndpointIdentity, MicProfile, MicStatus, CONTRACT_VERSION,
+    AppProfile, ConfusionPair, Diagnostics, DictationContext, DictationRecord, EndpointIdentity,
+    MicProfile, MicStatus, CONTRACT_VERSION,
 };
+use slopflow_core::learning;
 use slopflow_core::settings::SlopFlowSettings;
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, Manager, State, Wry};
@@ -31,6 +34,14 @@ where
         slopflow_get_diagnostics,
         slopflow_list_mics,
         slopflow_set_mic_profile,
+        slopflow_builtin_profiles,
+        slopflow_learning_list_dictations,
+        slopflow_learning_verify,
+        slopflow_learning_list_confusions,
+        slopflow_learning_approve_confusion,
+        slopflow_learning_delete_confusion,
+        slopflow_learning_purge,
+        slopflow_learning_export,
     ];
     move |invoke: Invoke<Wry>| {
         if invoke.message.command().starts_with(PREFIX) {
@@ -109,4 +120,148 @@ pub fn slopflow_set_mic_profile(
     let mut settings = state.settings();
     settings.mic.active_profile = profile;
     slopflow_set_settings(state, settings)
+}
+
+/// Built-in app profiles (read-only in the UI; user profiles live in settings).
+#[tauri::command]
+pub fn slopflow_builtin_profiles() -> Vec<AppProfile> {
+    slopflow_core::profiles::builtin_profiles()
+}
+
+fn store_err(e: impl std::fmt::Display) -> String {
+    format!("learning store: {e}")
+}
+
+/// Run `f` against the learning store, or fail with a readable error.
+fn learning_call<R>(
+    app: &AppHandle,
+    f: impl FnOnce(&learning::LearningStore) -> Result<R, learning::LearningError>,
+) -> Result<R, String> {
+    with_store(app, f)
+        .ok_or_else(|| "learning store unavailable".to_string())?
+        .map_err(store_err)
+}
+
+/// Stored dictations, newest first.
+#[tauri::command]
+pub fn slopflow_learning_list_dictations(
+    app: AppHandle,
+    limit: usize,
+    offset: usize,
+) -> Result<Vec<DictationRecord>, String> {
+    learning_call(&app, |s| s.list_dictations(limit.min(500), offset))
+}
+
+/// Set a dictation's verified text by hand; a corrected text teaches the confusion store
+/// exactly like an observed edit.
+#[tauri::command]
+pub fn slopflow_learning_verify(
+    app: AppHandle,
+    state: State<'_, SlopFlowState>,
+    id: i64,
+    text: String,
+) -> Result<DictationRecord, String> {
+    let learning_on = {
+        let s = state.settings();
+        s.learning.enabled && !s.learning.paused
+    };
+    learning_call(&app, |s| {
+        let record = s.get_dictation(id)?.ok_or_else(|| {
+            learning::LearningError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("dictation {id} not found"),
+            ))
+        })?;
+        s.set_verified(id, &text)?;
+        if learning_on && text.trim() != record.pasted.trim() {
+            let ctx = DictationContext {
+                process_name: record.process_name.clone(),
+                window_title: record.window_title.clone(),
+                app_category: record.category,
+                ..Default::default()
+            };
+            learning::learn_from_edit(s, &ctx, &record.pasted, &text, super::pipeline::now_ms())?;
+        }
+        Ok(s.get_dictation(id)?.unwrap_or(record))
+    })
+}
+
+#[tauri::command]
+pub fn slopflow_learning_list_confusions(app: AppHandle) -> Result<Vec<ConfusionPair>, String> {
+    learning_call(&app, |s| s.list_confusions())
+}
+
+#[tauri::command]
+pub fn slopflow_learning_approve_confusion(
+    app: AppHandle,
+    id: i64,
+    approved: bool,
+) -> Result<(), String> {
+    learning_call(&app, |s| s.approve_confusion(id, approved).map(|_| ()))
+}
+
+#[tauri::command]
+pub fn slopflow_learning_delete_confusion(app: AppHandle, id: i64) -> Result<(), String> {
+    learning_call(&app, |s| s.delete_confusion(id).map(|_| ()))
+}
+
+#[derive(serde::Serialize)]
+pub struct PurgeResult {
+    deleted: usize,
+}
+
+/// Delete stored dictations (and their clips) older than `older_than_days`, or everything
+/// (dictations and learned corrections) when it is `null`.
+#[tauri::command]
+pub fn slopflow_learning_purge(
+    app: AppHandle,
+    state: State<'_, SlopFlowState>,
+    older_than_days: Option<u32>,
+) -> Result<PurgeResult, String> {
+    let report = learning_call(&app, |s| match older_than_days {
+        Some(days) => s.purge_older_than(days.max(1), super::pipeline::now_ms()),
+        None => s.purge_all(),
+    })?;
+    if let Some(paths) = state.paths.as_ref() {
+        let clips = paths.clips_dir();
+        for rel in &report.clips {
+            let _ = std::fs::remove_file(clips.join(rel));
+        }
+    }
+    Ok(PurgeResult {
+        deleted: report.dictations + report.confusions,
+    })
+}
+
+#[derive(serde::Serialize)]
+pub struct ExportResult {
+    path: String,
+}
+
+/// Export verified dictations as JSONL (the trainer's input) under the data directory.
+#[tauri::command]
+pub fn slopflow_learning_export(
+    app: AppHandle,
+    state: State<'_, SlopFlowState>,
+) -> Result<ExportResult, String> {
+    let dir = state
+        .paths
+        .as_ref()
+        .ok_or("no SlopFlow data directory")?
+        .data_dir
+        .join("exports");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
+    let path = dir.join(format!(
+        "slopflow-learning-{}.jsonl",
+        chrono::Utc::now().format("%Y%m%d-%H%M%S")
+    ));
+    let mut file = std::io::BufWriter::new(
+        std::fs::File::create(&path).map_err(|e| format!("creating {}: {e}", path.display()))?,
+    );
+    learning_call(&app, |s| s.export_jsonl(&mut file))?;
+    use std::io::Write;
+    file.flush().map_err(|e| e.to_string())?;
+    Ok(ExportResult {
+        path: path.display().to_string(),
+    })
 }
