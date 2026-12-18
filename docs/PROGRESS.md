@@ -72,9 +72,33 @@ P2-A `core::context` + `core::dictionary` + `win::uia::capture_context`; P2-B `c
 - [x] P3-C rebrand (all locales), SlopFlow wordmark, NSIS per-user + opt-in data removal, `scripts/package-portable.ps1`, README, NOTICE. About page links to this repo.
 - [ ] First on-device training run (needs the venv in `%LOCALAPPDATA%\SlopFlow\trainer`, a CUDA torch, the HF safetensors base matching the cleanup GGUF, and 50+ verified dictations; see `trainer/README.md`). The app has no "Train now" button yet: training is a CLI run, then `Registry::add` via the eval gate.
 - [x] Release build of `slopflow/phase-1` (`slopflow.exe`, MSI, NSIS) and 45 s smoke run of the release exe: hook installed, mode resolved, no crash, no stray `llama-server`.
-- [x] Privacy audit of the integrated code: no telemetry; update checks off by default; network only for user-started, SHA-256-verified model/runtime downloads (generic `SlopFlow` user agent); `llama-server` bound to `127.0.0.1` with a per-run key; sensitive contexts kept out of learning and history.
+- [x] Privacy audit of the integrated code: no telemetry; update checks (on since D-20) only fetch this repo's `latest.json`; network only for user-started, SHA-256-verified model/runtime downloads (generic `SlopFlow` user agent); `llama-server` bound to `127.0.0.1` with a per-run key; sensitive contexts kept out of learning and history.
 - [x] Portable zip end to end (`portable_check.ps1`): 32 MB zip, runs from an empty folder, all data (settings, history, logs, WebView profile) under `Data\`, nothing written to the installed app's folders.
 - [ ] Installer check on the device (per-user, no UAC, uninstall prompt with opt-in data removal).
+
+### Personal-use pass (2026-12-18, from the user's first week of real use; D-20)
+
+- [x] Recordings that cut out: the AirPods ran over narrowband HFP (8 kHz) on a Realtek/Mercusys
+      dongle with up to two thirds of the frames lost in the Bluetooth stack ("N xruns"), and the
+      mic sometimes fell back to "Steam Streaming Microphone" (silence). SlopFlow now chooses the mic
+      (`core::audio::mic_choice`, never a virtual device, without erasing the user's pick) and the
+      conditioning preset follows the device opened. The radio loss itself is hardware (see limits).
+- [x] Early cutoffs: the Caps Lock repeat tracker inferred a release after 284–750 ms without an
+      auto-repeat, which a Bluetooth keyboard's report gaps exceed; margin now 1.5 s.
+- [x] Chinese output on short clips: English pinned.
+- [x] Playback stuck on the speakers after dictating: `win::audio_endpoints::render` +
+      `OutputGuard` restore the AirPods as default output when their stereo endpoint returns.
+- [x] Paste failures: Enigo/shortcuts initialised at launch; clipboard fallback; paste into the
+      new focus.
+- [x] Double-tap Caps Lock = hands-free (lock on the overlay), next tap stops and pastes.
+- [x] Fillers in any stretched spelling (um/umm/err/ahh/hmm…), accidental repeats (existing).
+- [x] Live preview (Parakeet + Live overlay) and post-recording refine pass (Cohere 2.0).
+- [x] Overlay levels: fast attack; the remaining delay on a cold press is the AirPods SCO link.
+- [x] Home page (stats, quality, mic mode, cheat sheet, last dictation); personal-only UI
+      (`src/slopflow/personal.ts` hides language, translate, clamshell, cloud post-processing…).
+- [x] Signed one-click updates (`scripts/release.ps1`).
+- [ ] On device: the refine pass's real latency on the RTX 4060 and whether its budget holds;
+      `set_default_render` (IPolicyConfig) has never run on the device before.
 
 ## Next actions (in order)
 
@@ -113,7 +137,11 @@ Synthetic key events are tagged as injected and ignored by the hook, so the PTT 
 - **Caps Lock watchdog:** a swallowed key is invisible to `GetAsyncKeyState` and Raw Input, so the watchdog judges a hold from the hook's own auto-repeat stream (D-08). Do not reintroduce `GetAsyncKeyState`.
 - The LLM bench ran while a native build was compiling (`machine_busy`); its latencies are upper bounds.
 - S1-mini and MunrelScribe have custom ("other") licences: downloaded on demand for personal use, never bundled.
-- The updater cannot install releases until a signing key exists (D-04).
+- An install older than 0.11.0 carries Handy's updater key and cannot verify SlopFlow releases:
+  install 0.11.0 once by hand; later versions update from the footer button.
+- AirPods dictation quality is capped by the Bluetooth link: the Mercusys/Realtek dongle on the
+  Microsoft driver gives narrowband (8 kHz) HFP, and frames drop while six other Bluetooth
+  devices share the radio. The Blackwire mode avoids it entirely.
 - Benign upstream warnings: autostart "file not found" when disabled; tray tooltip error with `--no-tray`; unused `super::*` in `helpers/clamshell.rs`.
 - Max Quality's Qwen3-4B takes about 11 s to load from a cold disk, longer than the 1.5 s press-time wait, so the first Max dictation after a model load falls back to deterministic cleanup. Long paragraphs can exceed the 1200 ms `llmTimeoutMs` on Qwen3-4B (1 of 147 probe items) and fall back the same way; S1-mini stays far under it.
 - The cleanup model and llama.cpp runtime downloads (SlopFlow → Settings → Cleanup) are unit-tested (URL, size, SHA-256) but have not yet been run end to end from the UI; the bench and probe used the same files fetched by the bench scripts.

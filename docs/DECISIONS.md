@@ -43,11 +43,8 @@ Changed for no-collision with an installed Handy:
 - `tauri.conf.json`: `productName` → `SlopFlow`, `identifier` → `com.slopflow.app` (drives
   single-instance mutex/pipe, autostart Run value, WebView2 data dir, NSIS registry keys).
   Tauri requires reverse-domain identifiers, so `%APPDATA%\SlopFlow` is achieved via D-05, not the identifier.
-- Updater: endpoint → `DacCram/SlopFlow` releases, `createUpdaterArtifacts: false` (no signing
-  key exists; `true` makes local `tauri build` fail), update checks **default off** (privacy: zero
-  network traffic unless opted in). Handy's updater pubkey is left in place only so the plugin
-  initialises; it can never validate a SlopFlow release, so no update can install until you
-  generate your own key (`bun tauri signer generate`) and replace it.
+- Updater: endpoint → `DacCram/SlopFlow` releases. Superseded by D-20: SlopFlow's own key,
+  update checks on, `createUpdaterArtifacts` turned on only by `scripts/release.ps1`.
 - Removed Handy's Azure `signCommand` (would fail every local build).
 - Portable marker string → `SlopFlow Portable Mode` (portable.rs + NSIS).
 - Window title + tray tooltip → `SlopFlow`.
@@ -239,3 +236,27 @@ sends. App category and caret context are extra system lines the bench did not t
 builds its examples the same way; Rust tests fail if `trainer/slopflow_trainer/prompt.txt` or the
 trainer's shots drift from the runtime ones. `max_seq_len` is 1024 so the shots never cut off the
 answer.
+
+## D-20 Personal-use defaults (2026-12-18) — DECIDED (user)
+
+SlopFlow has one user, so it is tuned for that user rather than configurable for many.
+
+- **English only.** Handy's `selected_language` is pinned to `en` at every start: "auto" let
+  multilingual models (Cohere) turn short, quiet clips into Chinese.
+- **Max Quality by default.** Parakeet-unified streams the live preview (Live overlay), Cohere
+  Transcribe 2.0 re-transcribes the whole recording after release in its own worker
+  (`slopflow/refine.rs`), Qwen3-4B polishes. The live text stands whenever the refine pass is
+  missing, busy, failing or over its time budget (2.5 s + 150 ms per second of audio). Planned
+  VRAM 767 + 2387 + 3140 MiB, within the new 6500 MiB cap.
+- **Instant start.** The ASR model never unloads for idleness. AirPods mic modes (user's choice,
+  first is default): kept warm for 3 minutes after a dictation; always open; or Blackwire for
+  dictation with the AirPods kept for listening. Keyboard injection starts at launch.
+- **Paste never loses text.** The transcript stays on the clipboard; a withheld or failed paste
+  copies it; focus moving mid-dictation pastes where focus now is. Only password fields block.
+- **Every recording is kept** (retention 0) as the personal test and tuning corpus; password
+  fields, private windows and excluded apps stay out of history as before.
+- **One-click updates.** Releases are signed with SlopFlow's own minisign key (private half in
+  `C:\dev\slopflow-bench\keys`, never committed) by `scripts/release.ps1`, which publishes the
+  installer, its `.sig` and `latest.json`. Update checks are on; the only request is GitHub's
+  `latest.json` for this repo. CI keeps `createUpdaterArtifacts: false` and needs no key.
+- Existing `slopflow.json` files move to these defaults once (`settings_rev` 2).
