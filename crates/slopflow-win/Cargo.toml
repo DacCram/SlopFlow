@@ -14,6 +14,9 @@ thiserror.workspace = true
 serde.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+# `#[implement]` (IMMNotificationClient) expands to paths in `windows_core`; same version the
+# `windows` crate already pulls in.
+windows-core = "0.61"
 # Keep in step with src-tauri's `windows` version so Cargo can unify them.
 windows = { version = "0.61.3", features = [
   "Win32_Foundation",
