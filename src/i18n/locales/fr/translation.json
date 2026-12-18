@@ -13,6 +13,7 @@
     "otherLanguages": "Autres langues"
   },
   "sidebar": {
+    "slopflow": "SlopFlow",
     "general": "Général",
     "models": "Modèles",
     "advanced": "Avancé",

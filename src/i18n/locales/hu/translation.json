@@ -13,6 +13,7 @@
     "otherLanguages": "További nyelvek"
   },
   "sidebar": {
+    "slopflow": "SlopFlow",
     "general": "Általános",
     "models": "Modellek",
     "advanced": "Speciális",

@@ -13,6 +13,7 @@
     "otherLanguages": "기타 언어"
   },
   "sidebar": {
+    "slopflow": "SlopFlow",
     "general": "일반",
     "models": "모델",
     "advanced": "고급",

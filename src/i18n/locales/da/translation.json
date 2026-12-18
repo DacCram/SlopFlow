@@ -13,6 +13,7 @@
     "otherLanguages": "Andre sprog"
   },
   "sidebar": {
+    "slopflow": "SlopFlow",
     "general": "Generelt",
     "models": "Modeller",
     "advanced": "Avanceret",

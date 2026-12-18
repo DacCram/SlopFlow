@@ -13,6 +13,7 @@
     "otherLanguages": "Diğer Diller"
   },
   "sidebar": {
+    "slopflow": "SlopFlow",
     "general": "Genel",
     "models": "Modeller",
     "advanced": "Gelişmiş",
