@@ -1,3 +1,4 @@
+# Upstream Handy workflow — manual only on the SlopFlow fork (needs Handy secrets).
 name: "PR Test Build"
 
 on:
