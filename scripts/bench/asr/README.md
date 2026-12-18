@@ -3,8 +3,8 @@
 One command regenerates BENCHMARKS sections 2 (latency / VRAM / RAM) and 3 (accuracy):
 
 ```powershell
-.\scripts\bench\asr\run.ps1 -Binary C:\dev\SlopFlow\src-tauri\target\release\handy.exe
-.\scripts\bench\asr\run.ps1 -Binary ...\target\debug\handy.exe -Quick   # smoke test (debug ggml is far too slow to time)
+.\scripts\bench\asr\run.ps1 -Binary C:\dev\SlopFlow\src-tauri\target\release\slopflow.exe
+.\scripts\bench\asr\run.ps1 -Binary ...\target\debug\slopflow.exe -Quick   # smoke test (debug ggml is far too slow to time)
 ```
 
 Params: `-Binary`, `-Models a,b,c`, `-Backends vulkan,cpu,cuda`, `-Quick`, `-Force` (ignore cached results),
@@ -13,7 +13,7 @@ Params: `-Binary`, `-Models a,b,c`, `-Backends vulkan,cpu,cuda`, `-Quick`, `-For
 
 ## How it works
 
-- Drives the app's own headless CLI: `handy.exe --transcribe-file <wav> --model <id> [--device-index N] --repeat N --json`
+- Drives the app's own headless CLI: `slopflow.exe --transcribe-file <wav> --model <id> [--device-index N] --repeat N --json`
   (no separate ggml build). Vulkan = `--device-index` of the RTX 4060 from `--list-devices`;
   CPU = persisted setting `transcribe_accelerator = "cpu"` (strict CPU). Each row records the CLI's `bound_backend`.
 - Runs from a **portable copy** (`C:\dev\slopflow-bench\asr\app\`, `portable` marker, data in `app\Data\`) so the real

@@ -123,19 +123,43 @@ Shift+Caps toggles real Caps Lock, Win+L mid-hold cancels.
   below −60 dBFS. All PROVISIONAL until the quiet/mumble benchmark (BENCHMARKS §3) runs.
 - HFP cold-open latency (400–1500 ms) must be measured on the real AirPods (BENCHMARKS §4).
 
-## D-10 Model defaults — PROVISIONAL (from published data only)
+## D-10 Model defaults — DECIDED (measured on the target PC; revisit with real AirPods audio)
 
-Based on Handy's catalog (FLEURS English WER, Ryzen 4750U speeds — _not_ our hardware, _not_
-quiet/mumbled audio):
+**Cleanup LLM (BENCHMARKS §5, measured 2026-12-18):** SlopFlow builds its own prompt (glossary,
+learned few-shots, caret context), so models are ranked on the "slopflow" prompt; the ranking puts
+trap answers (chatbot replies pasted into the user's app) first, then false flips, then hallucination.
 
-- Balanced ASR: `parakeet-unified-en-0.6b` (3.99 % WER, fastest-accurate English model, ~0.7 GB Q8).
-  Challenger: `cohere-transcribe-2.0-nano` (4.05 %, faster; always pass `language="en"`).
-- Max Quality ASR: `cohere-transcribe-2.0` (3.27 %, 2.1 B) vs `Qwen3-ASR-1.7B` Q8_0 (3.23 %, slower);
-  `whisper-large-v3-turbo` kept as a mumble-robustness challenger.
-- Gaming (CPU): `parakeet-tdt-0.6b-v2` (CPU-friendly; must measure 5700X latency).
-- Cleanup LLM: compact tier Qwen3-0.6B/1.7B-class (`temp=0`, thinking off); quality tier
-  `Ministral-3-3B-Parakeet-formatter`. Not benchmarked yet.
-  **Rule:** do not hard-lock any default until BENCHMARKS §2–§3 are filled on the target machine.
+- **Balanced:** `S1-mini` Q4_K_M (superwhisper/s1-mini-GGUF): 0 % traps, 2.0 % false flips, 3.4 %
+  hallucination, 6.9 content edits/100 words, p50 41 ms, 0.94 GB. Licence "other": downloaded on
+  demand for personal use, never bundled; review the terms before redistributing.
+  Runner-up: `MunrelScribe-Nano-en` with its **native** prompt (0 traps, 0 false flips, 1.4 %
+  hallucination) — needs a native-prompt mode without glossary/few-shots; revisit with real data.
+- **Max Quality:** `Qwen3-4B-Instruct-2507` Q4_K_M (Apache-2.0): lowest hallucination (1.4 %),
+  0 false flips, 10 % traps (caught by the validator's chatbot-reply check), p50 132 ms, 3.1 GB.
+  `Ministral-3-3B-Parakeet-formatter` answered 15 % of traps with our prompt.
+- **Gaming:** no LLM (deterministic cleanup).
+- **Runtime:** llama.cpp `b13435` official Windows **CUDA 12.4** build (+ cudart), Vulkan build as
+  fallback; CUDA was equal or faster on every model with much shorter p95 tails. Binaries and GGUFs
+  are fetched from the URLs and SHA-256 in `scripts/bench/llm/manifest.json`.
+- **Speculative decoding off by default:** no gain at dictation length (−10 % to +86 % p50).
+- Qwen3-0.6B/1.7B are rejected as defaults (20 % trap answers).
+
+**ASR (BENCHMARKS §2–§3, measured 2026-12-18 on simulated Bluetooth audio):** ranked by dropouts
+(silently lost words) first, then silence hallucination, then WER on the HFP-like conditions.
+
+- **Balanced:** `parakeet-unified-en-0.6b` on Vulkan: best or tied WER on every simulated HFP
+  condition, no dropouts, no silence hallucination, 0.09 s per 10 s clip, 767 MB (+ S1-mini ≈ 1.7 GB).
+- **Max Quality:** `cohere-transcribe-2.0` on Vulkan: best clean (1.7) and 5 dB SNR (2.8) WER, no
+  dropouts or silence hallucination, 0.17 s per 10 s clip, 2.39 GB (+ Qwen3-4B ≈ 5.5 GB, inside the
+  6 GB cap). On HFP-like audio it only ties Parakeet Unified, so its gain on AirPods is unproven until
+  the real corpus is measured.
+- **Gaming (CPU):** `parakeet-unified-en-0.6b` on the 5700X: 0.73 s per 10 s clip, 1.1 GB RAM, and the
+  same file as Balanced (no extra download).
+- Rejected: `parakeet-tdt-0.6b-v2`/`-v3` (dropouts on 20–25 s blocks, v2 once returned nothing),
+  `Qwen3-ASR-1.7B` (text on 6/6 silence clips, 3.5 s per 10 s on CPU), `whisper-large-v3-turbo`
+  (a dropout, 3/6 silence hallucinations, 7.4 s on CPU). `cohere-transcribe-2.0-nano` stays the
+  challenger (fastest on CPU at 0.49 s, but 2/6 silence hallucinations); always `language="en"`.
+- CUDA ASR is not needed (Vulkan is under 0.1 s per 10 s clip) and stays unmeasured (no `nvcc`).
 
 ## D-11 Cleanup LLM runtime: supervised loopback `llama-server` — DECIDED design
 

@@ -1,0 +1,824 @@
+{
+ "meta": {
+  "timestamp": "2026-12-18T13:05:56",
+  "commit": "c1354f29fd955010352d7f980920c4d6d846c2ba",
+  "driver": "621.47, NVIDIA GeForce RTX 4060",
+  "transcribe_cpp": "0.6.0",
+  "binary": "C:\\dev\\SlopFlow\\src-tauri\\target\\release\\slopflow.exe",
+  "binary_mtime": "2026-12-18T02:30:39",
+  "devices": [
+   {
+    "index": 0,
+    "kind": "vulkan",
+    "name": "NVIDIA GeForce RTX 4060",
+    "vram_mb": 8171
+   },
+   {
+    "index": 1,
+    "kind": "cpu",
+    "name": "AMD Ryzen 7 5700X 8-Core Processor             ",
+    "vram_mb": 32657
+   }
+  ],
+  "vulkan_gpu_device": {
+   "index": 0,
+   "kind": "vulkan",
+   "name": "NVIDIA GeForce RTX 4060",
+   "vram_mb": 8171
+  },
+  "quick": false,
+  "models": [
+   "parakeet-unified-en-0.6b",
+   "cohere-transcribe-2.0-nano",
+   "cohere-transcribe-2.0",
+   "Qwen3-ASR-1.7B",
+   "whisper-large-v3-turbo",
+   "parakeet-tdt-0.6b-v2",
+   "parakeet-tdt-0.6b-v3"
+  ],
+  "settings_overrides": {
+   "selected_language": "en",
+   "spoken_languages": [
+    "en"
+   ],
+   "translate_to_english": false,
+   "model_unload_timeout": "never",
+   "filler_word_removal_enabled": false,
+   "custom_words": [],
+   "debug_mode": false,
+   "update_checks_enabled": false
+  },
+  "librispeech_tarball_sha256": "39fde525e59672dc6d1551919b1478f724438a95aa55f874b576be21967e6c23",
+  "model_files": {
+   "parakeet-unified-en-0.6b": {
+    "repo": "handy-computer/parakeet-unified-en-0.6b-gguf",
+    "revision": "7e948f21b7bdbac698d3318db9d350f1096f3b6c",
+    "filename": "parakeet-unified-en-0.6b-Q8_0.gguf",
+    "sha256": "4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795"
+   },
+   "cohere-transcribe-2.0-nano": {
+    "repo": "handy-computer/cohere-transcribe-2.0-nano-gguf",
+    "revision": "e964315c3683c5c767418452ccce0819f455ac11",
+    "filename": "cohere-transcribe-2.0-nano-Q8_0.gguf",
+    "sha256": "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89"
+   },
+   "cohere-transcribe-2.0": {
+    "repo": "handy-computer/cohere-transcribe-2.0-gguf",
+    "revision": "c5ee570b152bafdede71a08da15a10526d889209",
+    "filename": "cohere-transcribe-2.0-Q8_0.gguf",
+    "sha256": "5541edf296d1c2eac72aa299d653ad750dc1161c8986e1a3df560c3f1507d9ca"
+   },
+   "Qwen3-ASR-1.7B": {
+    "repo": "handy-computer/Qwen3-ASR-1.7B-gguf",
+    "revision": "92282af1610a2db19d66f2bef1e260f5deca782d",
+    "filename": "Qwen3-ASR-1.7B-Q8_0.gguf",
+    "sha256": "9a0d81792dfea2d5f278b8a63deb3ea6e02139ce42c2301f32ea19c4f77526b7"
+   },
+   "whisper-large-v3-turbo": {
+    "repo": "handy-computer/whisper-large-v3-turbo-gguf",
+    "revision": "18ada752005f5fddef499256f9a458d0b37a203a",
+    "filename": "whisper-large-v3-turbo-Q8_0.gguf",
+    "sha256": "257aa7ec9121c22c167d5e2c49e3e76b4ba0e6e27ebc13074eba0a80f8190220"
+   },
+   "parakeet-tdt-0.6b-v2": {
+    "repo": "handy-computer/parakeet-tdt-0.6b-v2-gguf",
+    "revision": "07cee0616125a08ef619729bb47f40ef747e4bc4",
+    "filename": "parakeet-tdt-0.6b-v2-Q8_0.gguf",
+    "sha256": "f0d0e99cebb6d3b83f1f7069b82b5d3c2e39a54545b0da039cb4bafd9c4e5caa"
+   },
+   "parakeet-tdt-0.6b-v3": {
+    "repo": "handy-computer/parakeet-tdt-0.6b-v3-gguf",
+    "revision": "85ac09ea12fc4b1112fa76810059364bc6adc9de",
+    "filename": "parakeet-tdt-0.6b-v3-Q8_0.gguf",
+    "sha256": "5859f77944efcd8eafa23a6350731960b2b55b2203df51f319665c807d802cc7"
+   }
+  },
+  "cuda": "blocked: CUDA toolkit (nvcc) not installed",
+  "languages_seen_in_log": [
+   "Some(\"en\")"
+  ]
+ },
+ "rows": [
+  {
+   "model": "parakeet-unified-en-0.6b",
+   "backend": "vulkan",
+   "machine_busy": false,
+   "repeat": 22,
+   "warmup": 2,
+   "clips": {
+    "3": {
+     "load_ms": 8901,
+     "n_timed": 20,
+     "p50_ms": 51.5,
+     "p95_ms": 98.20000000000002,
+     "min_ms": 41,
+     "max_ms": 121,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity, the cause of",
+     "wall_s": 29.4
+    },
+    "10": {
+     "load_ms": 1393,
+     "n_timed": 20,
+     "p50_ms": 86.0,
+     "p95_ms": 148.95000000000002,
+     "min_ms": 79,
+     "max_ms": 167,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "HERDITY The cause of all our faults I, and my wife and son, and the two Cresswellers, and three or four others",
+     "wall_s": 9.19,
+     "ram_peak_mb": 371.4,
+     "vram_resident_mb": 767,
+     "vram_peak_delta_mb": 787,
+     "vram_baseline_mb": 687
+    },
+    "30": {
+     "load_ms": 1347,
+     "n_timed": 20,
+     "p50_ms": 176.0,
+     "p95_ms": 206.70000000000002,
+     "min_ms": 156,
+     "max_ms": 220,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity The cause of all our faults I and my wife and son and the two Cresswellers and three or four others agreed to dine on board the ship on the next and the old gentleman was so delighted with hi",
+     "wall_s": 6.49
+    }
+   }
+  },
+  {
+   "model": "parakeet-unified-en-0.6b",
+   "backend": "cpu",
+   "machine_busy": false,
+   "repeat": 22,
+   "warmup": 2,
+   "clips": {
+    "3": {
+     "load_ms": 321,
+     "n_timed": 20,
+     "p50_ms": 230.0,
+     "p95_ms": 256.85,
+     "min_ms": 214,
+     "max_ms": 273,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity, the cause of",
+     "wall_s": 5.81
+    },
+    "10": {
+     "load_ms": 341,
+     "n_timed": 20,
+     "p50_ms": 733.0,
+     "p95_ms": 757.9,
+     "min_ms": 681,
+     "max_ms": 775,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "HERDITY The cause of all our faults I, and my wife and son, and the two Cresswellers, and three or four others",
+     "wall_s": 16.85,
+     "ram_peak_mb": 1120.5,
+     "vram_resident_mb": -11,
+     "vram_peak_delta_mb": 9,
+     "vram_baseline_mb": 732
+    },
+    "30": {
+     "load_ms": 344,
+     "n_timed": 20,
+     "p50_ms": 2239.0,
+     "p95_ms": 2611.4,
+     "min_ms": 2138,
+     "max_ms": 2771,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity The cause of all our faults I and my wife and son and the two Cresswellers and three or four others agreed to dine on board the ship on the next and the old gentleman was so delighted with hi",
+     "wall_s": 50.89
+    }
+   }
+  },
+  {
+   "model": "parakeet-unified-en-0.6b",
+   "backend": "cuda",
+   "blocked": "blocked: CUDA toolkit (nvcc) not installed"
+  },
+  {
+   "model": "cohere-transcribe-2.0-nano",
+   "backend": "vulkan",
+   "machine_busy": false,
+   "repeat": 22,
+   "warmup": 2,
+   "clips": {
+    "3": {
+     "load_ms": 1081,
+     "n_timed": 20,
+     "p50_ms": 41.0,
+     "p95_ms": 43.05,
+     "min_ms": 36,
+     "max_ms": 44,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity. The cause of",
+     "wall_s": 9.23
+    },
+    "10": {
+     "load_ms": 1048,
+     "n_timed": 20,
+     "p50_ms": 92.5,
+     "p95_ms": 96.05,
+     "min_ms": 80,
+     "max_ms": 97,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity, the cause of all our faults. I and my wife and son and the two Cresswellers and three or four others are.",
+     "wall_s": 4.28,
+     "ram_peak_mb": 189.4,
+     "vram_resident_mb": 612,
+     "vram_peak_delta_mb": 612,
+     "vram_baseline_mb": 737
+    },
+    "30": {
+     "load_ms": 1035,
+     "n_timed": 20,
+     "p50_ms": 259.0,
+     "p95_ms": 276.15,
+     "min_ms": 235,
+     "max_ms": 279,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity, the cause of all our faults. I and my wife and son and the two Cresswellers and three or four others agreed to dine on board the ship on the next. And the old gentleman was so delighted with",
+     "wall_s": 7.06
+    }
+   }
+  },
+  {
+   "model": "cohere-transcribe-2.0-nano",
+   "backend": "cpu",
+   "machine_busy": false,
+   "repeat": 22,
+   "warmup": 2,
+   "clips": {
+    "3": {
+     "load_ms": 112,
+     "n_timed": 20,
+     "p50_ms": 157.5,
+     "p95_ms": 162.1,
+     "min_ms": 141,
+     "max_ms": 164,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity. The cause of",
+     "wall_s": 3.91
+    },
+    "10": {
+     "load_ms": 83,
+     "n_timed": 20,
+     "p50_ms": 488.0,
+     "p95_ms": 523.5,
+     "min_ms": 446,
+     "max_ms": 533,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity, the cause of all our faults. I and my wife and son and the two Cresswellers and three or four others are.",
+     "wall_s": 11.07,
+     "ram_peak_mb": 632.1,
+     "vram_resident_mb": 1,
+     "vram_peak_delta_mb": 6,
+     "vram_baseline_mb": 712
+    },
+    "30": {
+     "load_ms": 82,
+     "n_timed": 20,
+     "p50_ms": 1552.5,
+     "p95_ms": 1666.5,
+     "min_ms": 1342,
+     "max_ms": 1714,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity, the cause of all our faults. I and my wife and son and the two Cresswellers and three or four others agreed to dine on board the ship on the next. And the old gentleman was so delighted with",
+     "wall_s": 34.35
+    }
+   }
+  },
+  {
+   "model": "cohere-transcribe-2.0-nano",
+   "backend": "cuda",
+   "blocked": "blocked: CUDA toolkit (nvcc) not installed"
+  },
+  {
+   "model": "cohere-transcribe-2.0",
+   "backend": "vulkan",
+   "machine_busy": false,
+   "repeat": 22,
+   "warmup": 2,
+   "clips": {
+    "3": {
+     "load_ms": 2322,
+     "n_timed": 20,
+     "p50_ms": 78.0,
+     "p95_ms": 87.55000000000001,
+     "min_ms": 68,
+     "max_ms": 98,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity, the cause of.",
+     "wall_s": 4.82
+    },
+    "10": {
+     "load_ms": 2369,
+     "n_timed": 20,
+     "p50_ms": 169.5,
+     "p95_ms": 178.1,
+     "min_ms": 153,
+     "max_ms": 180,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity, the cause of all our faults. I and my wife and son, and the two Cresswellers, and three or four others.",
+     "wall_s": 6.4,
+     "ram_peak_mb": 213.9,
+     "vram_resident_mb": 2387,
+     "vram_peak_delta_mb": 2390,
+     "vram_baseline_mb": 711
+    },
+    "30": {
+     "load_ms": 2376,
+     "n_timed": 20,
+     "p50_ms": 471.0,
+     "p95_ms": 484.1,
+     "min_ms": 461,
+     "max_ms": 486,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity, the cause of all our faults. I, and my wife and son, and the two Cresswellers, and three or four others, agreed to dine on board the ship on the next. And the old gentleman was so delighted ",
+     "wall_s": 13.01
+    }
+   }
+  },
+  {
+   "model": "cohere-transcribe-2.0",
+   "backend": "cpu",
+   "machine_busy": false,
+   "repeat": 6,
+   "warmup": 2,
+   "clips": {
+    "3": {
+     "load_ms": 211,
+     "n_timed": 4,
+     "p50_ms": 540.5,
+     "p95_ms": 567.45,
+     "min_ms": 484,
+     "max_ms": 570,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity, the cause of.",
+     "wall_s": 3.95
+    },
+    "10": {
+     "load_ms": 205,
+     "n_timed": 4,
+     "p50_ms": 1863.5,
+     "p95_ms": 1891.25,
+     "min_ms": 1794,
+     "max_ms": 1892,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity, the cause of all our faults. I and my wife and son, and the two Cresswellers, and three or four others.",
+     "wall_s": 11.85,
+     "ram_peak_mb": 2383.9,
+     "vram_resident_mb": 1,
+     "vram_peak_delta_mb": 4,
+     "vram_baseline_mb": 713
+    },
+    "30": {
+     "load_ms": 267,
+     "n_timed": 4,
+     "p50_ms": 5866.5,
+     "p95_ms": 5957.1,
+     "min_ms": 5313,
+     "max_ms": 5964,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity, the cause of all our faults. I, and my wife and son, and the two Cresswellers, and three or four others, agreed to dine on board the ship on the next. And the old gentleman was so delighted ",
+     "wall_s": 34.6
+    }
+   }
+  },
+  {
+   "model": "cohere-transcribe-2.0",
+   "backend": "cuda",
+   "blocked": "blocked: CUDA toolkit (nvcc) not installed"
+  },
+  {
+   "model": "Qwen3-ASR-1.7B",
+   "backend": "vulkan",
+   "machine_busy": false,
+   "repeat": 22,
+   "warmup": 2,
+   "clips": {
+    "3": {
+     "load_ms": 2352,
+     "n_timed": 20,
+     "p50_ms": 111.0,
+     "p95_ms": 112.55000000000001,
+     "min_ms": 108,
+     "max_ms": 123,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity, the cause of.",
+     "wall_s": 6.13
+    },
+    "10": {
+     "load_ms": 2230,
+     "n_timed": 20,
+     "p50_ms": 350.5,
+     "p95_ms": 357.0,
+     "min_ms": 343,
+     "max_ms": 357,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity, the cause of all our faults. I and my wife and son and the two Cresswellers, and three or four others.",
+     "wall_s": 10.28,
+     "ram_peak_mb": 229.6,
+     "vram_resident_mb": 2528,
+     "vram_peak_delta_mb": 2531,
+     "vram_baseline_mb": 710
+    },
+    "30": {
+     "load_ms": 2190,
+     "n_timed": 20,
+     "p50_ms": 1067.5,
+     "p95_ms": 1079.0,
+     "min_ms": 1060,
+     "max_ms": 1098,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity, the cause of all our faults. I and my wife and son and the two Cresswellers, and three or four others, agreed to dine on board the ship, on the next. And the old gentleman was so delighted w",
+     "wall_s": 25.98
+    }
+   }
+  },
+  {
+   "model": "Qwen3-ASR-1.7B",
+   "backend": "cpu",
+   "machine_busy": false,
+   "repeat": 6,
+   "warmup": 2,
+   "clips": {
+    "3": {
+     "load_ms": 278,
+     "n_timed": 4,
+     "p50_ms": 1127.5,
+     "p95_ms": 1165.7,
+     "min_ms": 1079,
+     "max_ms": 1172,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity, the cause of.",
+     "wall_s": 7.54
+    },
+    "10": {
+     "load_ms": 280,
+     "n_timed": 4,
+     "p50_ms": 3494.5,
+     "p95_ms": 3606.05,
+     "min_ms": 3428,
+     "max_ms": 3623,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity, the cause of all our faults. I and my wife and son and the two Cresswellers, and three or four others.",
+     "wall_s": 22.21,
+     "ram_peak_mb": 2574.5,
+     "vram_resident_mb": -3,
+     "vram_peak_delta_mb": 0,
+     "vram_baseline_mb": 719
+    },
+    "30": {
+     "load_ms": 281,
+     "n_timed": 4,
+     "p50_ms": 10615.0,
+     "p95_ms": 10885.15,
+     "min_ms": 10257,
+     "max_ms": 10918,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity, the cause of all our faults. I and my wife and son and the two Cresswellers, and three or four others, agreed to dine on board the ship, on the next. And the old gentleman was so delighted w",
+     "wall_s": 64.25
+    }
+   }
+  },
+  {
+   "model": "Qwen3-ASR-1.7B",
+   "backend": "cuda",
+   "blocked": "blocked: CUDA toolkit (nvcc) not installed"
+  },
+  {
+   "model": "whisper-large-v3-turbo",
+   "backend": "vulkan",
+   "machine_busy": false,
+   "repeat": 22,
+   "warmup": 2,
+   "clips": {
+    "3": {
+     "load_ms": 1023,
+     "n_timed": 20,
+     "p50_ms": 184.5,
+     "p95_ms": 190.35,
+     "min_ms": 178,
+     "max_ms": 197,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity. The cause of",
+     "wall_s": 6.24
+    },
+    "10": {
+     "load_ms": 1047,
+     "n_timed": 20,
+     "p50_ms": 260.5,
+     "p95_ms": 385.0000000000001,
+     "min_ms": 236,
+     "max_ms": 518,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity, the cause of all our faults. I, and my wife and son, and the two Cresswellers, and three or four others,",
+     "wall_s": 7.32,
+     "ram_peak_mb": 189.7,
+     "vram_resident_mb": 1050,
+     "vram_peak_delta_mb": 1052,
+     "vram_baseline_mb": 711
+    },
+    "30": {
+     "load_ms": 987,
+     "n_timed": 20,
+     "p50_ms": 533.5,
+     "p95_ms": 618.9000000000002,
+     "min_ms": 514,
+     "max_ms": 921,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "heredity the cause of all our faults i and my wife and son and the two cresswellers and three or four others agreed to dine on board the ship on the next and the old gentleman was so delighted with hi",
+     "wall_s": 13.44
+    }
+   }
+  },
+  {
+   "model": "whisper-large-v3-turbo",
+   "backend": "cpu",
+   "machine_busy": false,
+   "repeat": 6,
+   "warmup": 2,
+   "clips": {
+    "3": {
+     "load_ms": 120,
+     "n_timed": 4,
+     "p50_ms": 6885.5,
+     "p95_ms": 6938.6,
+     "min_ms": 6682,
+     "max_ms": 6947,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity. The cause of",
+     "wall_s": 42.14
+    },
+    "10": {
+     "load_ms": 115,
+     "n_timed": 4,
+     "p50_ms": 7348.0,
+     "p95_ms": 7446.8,
+     "min_ms": 7175,
+     "max_ms": 7460,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity, the cause of all our faults. I, and my wife and son, and the two Cresswellers, and three or four others,",
+     "wall_s": 44.57,
+     "ram_peak_mb": 1002.3,
+     "vram_resident_mb": 0,
+     "vram_peak_delta_mb": 6,
+     "vram_baseline_mb": 712
+    },
+    "30": {
+     "load_ms": 108,
+     "n_timed": 4,
+     "p50_ms": 14547.0,
+     "p95_ms": 14961.45,
+     "min_ms": 14393,
+     "max_ms": 15021,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "heredity the cause of all our faults i and my wife and son and the two cresswellers and three or four others agreed to dine on board the ship on the next and the old gentleman was so delighted with hi",
+     "wall_s": 87.77
+    }
+   }
+  },
+  {
+   "model": "whisper-large-v3-turbo",
+   "backend": "cuda",
+   "blocked": "blocked: CUDA toolkit (nvcc) not installed"
+  },
+  {
+   "model": "parakeet-tdt-0.6b-v2",
+   "backend": "vulkan",
+   "machine_busy": false,
+   "repeat": 22,
+   "warmup": 2,
+   "clips": {
+    "3": {
+     "load_ms": 872,
+     "n_timed": 20,
+     "p50_ms": 61.0,
+     "p95_ms": 64.15,
+     "min_ms": 41,
+     "max_ms": 67,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity, the cause of",
+     "wall_s": 2.46
+    },
+    "10": {
+     "load_ms": 860,
+     "n_timed": 20,
+     "p50_ms": 87.0,
+     "p95_ms": 90.1,
+     "min_ms": 70,
+     "max_ms": 92,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity, the cause of all our faults. I, and my wife, and son, and the two Cresswellers, and three or four others.",
+     "wall_s": 3.02,
+     "ram_peak_mb": 148.4,
+     "vram_resident_mb": 753,
+     "vram_peak_delta_mb": 753,
+     "vram_baseline_mb": 710
+    },
+    "30": {
+     "load_ms": 841,
+     "n_timed": 20,
+     "p50_ms": 135.0,
+     "p95_ms": 146.05,
+     "min_ms": 129,
+     "max_ms": 147,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "Heredity. The cause of all our faults. I, and my wife, and son, and the two Cresswellers, and three or four others, agreed to dine on board the ship on the next. And the old gentleman was so delighted",
+     "wall_s": 4.15
+    }
+   }
+  },
+  {
+   "model": "parakeet-tdt-0.6b-v2",
+   "backend": "cpu",
+   "machine_busy": false,
+   "repeat": 22,
+   "warmup": 2,
+   "clips": {
+    "3": {
+     "load_ms": 238,
+     "n_timed": 20,
+     "p50_ms": 210.0,
+     "p95_ms": 243.30000000000004,
+     "min_ms": 187,
+     "max_ms": 287,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity, the cause of",
+     "wall_s": 5.27
+    },
+    "10": {
+     "load_ms": 282,
+     "n_timed": 20,
+     "p50_ms": 641.5,
+     "p95_ms": 699.8,
+     "min_ms": 595,
+     "max_ms": 715,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity. The cause of all our faults. I, and my wife, and son, and the two Cresswellers, and three or four others.",
+     "wall_s": 14.9,
+     "ram_peak_mb": 1118.8,
+     "vram_resident_mb": 3,
+     "vram_peak_delta_mb": 3,
+     "vram_baseline_mb": 710
+    },
+    "30": {
+     "load_ms": 236,
+     "n_timed": 20,
+     "p50_ms": 1874.0,
+     "p95_ms": 1948.0,
+     "min_ms": 1747,
+     "max_ms": 1967,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "Heredity. The cause of all our faults. I, and my wife, and son, and the two Cresswellers, and three or four others, agreed to dine on board the ship on the next. And the old gentleman was so delighted",
+     "wall_s": 41.77
+    }
+   }
+  },
+  {
+   "model": "parakeet-tdt-0.6b-v2",
+   "backend": "cuda",
+   "blocked": "blocked: CUDA toolkit (nvcc) not installed"
+  },
+  {
+   "model": "parakeet-tdt-0.6b-v3",
+   "backend": "vulkan",
+   "machine_busy": false,
+   "repeat": 22,
+   "warmup": 2,
+   "clips": {
+    "3": {
+     "load_ms": 889,
+     "n_timed": 20,
+     "p50_ms": 67.5,
+     "p95_ms": 69.05,
+     "min_ms": 64,
+     "max_ms": 70,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "",
+     "wall_s": 2.63
+    },
+    "10": {
+     "load_ms": 969,
+     "n_timed": 20,
+     "p50_ms": 85.5,
+     "p95_ms": 88.0,
+     "min_ms": 76,
+     "max_ms": 88,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "",
+     "wall_s": 3.13,
+     "ram_peak_mb": 185.4,
+     "vram_resident_mb": 382,
+     "vram_peak_delta_mb": 763,
+     "vram_baseline_mb": 711
+    },
+    "30": {
+     "load_ms": 1078,
+     "n_timed": 20,
+     "p50_ms": 237.0,
+     "p95_ms": 264.15,
+     "min_ms": 208,
+     "max_ms": 267,
+     "bound_backend": "Vulkan0",
+     "requested_device": "index 0",
+     "text": "HEREDITIY. I, and my wife and son, and the two Cresswellers, and three or four others, agreed to dine on board the ship on the next. And the old gentleman was so delighted with his success that he had",
+     "wall_s": 6.52
+    }
+   }
+  },
+  {
+   "model": "parakeet-tdt-0.6b-v3",
+   "backend": "cpu",
+   "machine_busy": false,
+   "repeat": 22,
+   "warmup": 2,
+   "clips": {
+    "3": {
+     "load_ms": 254,
+     "n_timed": 20,
+     "p50_ms": 225.5,
+     "p95_ms": 234.45000000000002,
+     "min_ms": 195,
+     "max_ms": 243,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "",
+     "wall_s": 5.41
+    },
+    "10": {
+     "load_ms": 262,
+     "n_timed": 20,
+     "p50_ms": 603.0,
+     "p95_ms": 634.25,
+     "min_ms": 572,
+     "max_ms": 639,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "",
+     "wall_s": 14.01,
+     "ram_peak_mb": 1163.4,
+     "vram_resident_mb": -3,
+     "vram_peak_delta_mb": 0,
+     "vram_baseline_mb": 714
+    },
+    "30": {
+     "load_ms": 256,
+     "n_timed": 20,
+     "p50_ms": 1838.0,
+     "p95_ms": 2007.9,
+     "min_ms": 1679,
+     "max_ms": 2044,
+     "bound_backend": "CPU",
+     "requested_device": "settings",
+     "text": "HEREDITIY. I, and my wife and son, and the two Cresswellers, and three or four others, agreed to dine on board the ship on the next. And the old gentleman was so delighted with his success that he had",
+     "wall_s": 41.17
+    }
+   }
+  },
+  {
+   "model": "parakeet-tdt-0.6b-v3",
+   "backend": "cuda",
+   "blocked": "blocked: CUDA toolkit (nvcc) not installed"
+  }
+ ]
+}
