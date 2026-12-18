@@ -14,6 +14,7 @@ import {
   QUALITY_LABEL,
 } from "./copy";
 import { getSettings, setSettings } from "./api";
+import { CleanupModelSetting } from "./CleanupModelSetting";
 import {
   CleanupLevelSchema,
   MicProfileSchema,
@@ -194,6 +195,7 @@ export const SettingsPage: React.FC = () => {
             }}
           />
         </SettingContainer>
+        <CleanupModelSetting />
         <ToggleSwitch
           label={COPY.spokenCommands}
           description={COPY.spokenCommandsDesc}

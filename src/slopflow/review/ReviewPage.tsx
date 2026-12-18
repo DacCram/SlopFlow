@@ -18,6 +18,7 @@ import {
 import { COPY, REVIEW } from "../copy";
 import { useSlopFlowSettings } from "../profiles/useSlopFlowSettings";
 import type { ConfusionPair, DictationRecord } from "../types";
+import { TrainingGroup } from "./TrainingGroup";
 
 const PAGE = 25;
 
@@ -298,6 +299,8 @@ export const ReviewPage: React.FC = () => {
           </ul>
         )}
       </SettingsGroup>
+
+      <TrainingGroup />
 
       <SettingsGroup title={REVIEW.dataGroup}>
         <div className="px-4 py-3 space-y-3">

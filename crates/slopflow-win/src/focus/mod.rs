@@ -137,6 +137,14 @@ fn process_details(pid: u32) -> (String, bool) {
 /// Snapshot of the current foreground window, or `None` if there is none (lock screen,
 /// desktop transition).
 pub fn foreground_info() -> Option<ForegroundInfo> {
+    let mut info = foreground_window_info()?;
+    info.is_password_focus = uia::focused_is_password().unwrap_or(false);
+    Some(info)
+}
+
+/// [`foreground_info`] without the UI Automation password-focus query (always `false`):
+/// cheap enough to poll, e.g. for the gaming detector.
+pub fn foreground_window_info() -> Option<ForegroundInfo> {
     // SAFETY: plain window queries with valid out-structs.
     unsafe {
         let hwnd = GetForegroundWindow();
@@ -162,7 +170,7 @@ pub fn foreground_info() -> Option<ForegroundInfo> {
             process_id: pid,
             window_title: window_text(hwnd),
             is_fullscreen: is_fullscreen(hwnd),
-            is_password_focus: uia::focused_is_password().unwrap_or(false),
+            is_password_focus: false,
             is_elevated,
         })
     }
@@ -217,6 +225,7 @@ mod tests {
     #[test]
     fn read_only_queries_do_not_panic() {
         let _ = foreground_info();
+        let _ = foreground_window_info();
         let _ = self_is_elevated();
         let _ = WinForegroundProbe.foreground();
     }

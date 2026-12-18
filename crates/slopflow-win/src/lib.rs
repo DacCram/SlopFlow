@@ -13,6 +13,7 @@
 //! * `focus` + `clipboard` + `input` (P1-D) — `ForegroundInfo` (fullscreen, elevation,
 //!   password focus), clipboard snapshot/restore with history-exclusion formats, paste chords.
 //! * `uia` (P1-D value pattern; P2-A context capture + post-paste edit observation).
+//! * `process` (lead) — kill-on-close job object for helper processes (cleanup `llama-server`).
 //!
 //! Status: all of the above are implemented and compiled natively on Windows; UIA context
 //! capture is a P2-A stub.
@@ -31,5 +32,7 @@ pub mod gpu;
 pub mod input;
 #[cfg(windows)]
 pub mod keyboard;
+#[cfg(windows)]
+pub mod process;
 #[cfg(windows)]
 pub mod uia;

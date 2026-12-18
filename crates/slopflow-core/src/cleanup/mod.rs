@@ -5,8 +5,10 @@
 //! * [`validator`] — constrained-edit checks (DECISIONS D-12) -> `Vec<ValidationFailure>`.
 //! * [`engine`] — `run(&CleanupRequest, Option<&dyn LlmBackend>, &CleanupSettings)`; always
 //!   falls back to the deterministic text.
+//! * [`catalog`] — pinned llama.cpp runtime + cleanup models (URLs, sizes, SHA-256, flags).
 //! * `llm_server` (feature `http`) — loopback `llama-server` supervisor + HTTP backend.
 
+pub mod catalog;
 pub mod deterministic;
 pub mod engine;
 #[cfg(feature = "http")]

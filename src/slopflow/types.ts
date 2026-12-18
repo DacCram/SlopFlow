@@ -434,3 +434,86 @@ export const ExportResultSchema = z.object({ path: z.string() });
 export type ExportResult = z.infer<typeof ExportResultSchema>;
 
 export type AppProfile = z.infer<typeof AppProfileSchema>;
+
+/** `slopflow_llm_status` (src-tauri `slopflow::llm::LlmModelStatus`). */
+export const LlmModelStatusSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  sizeBytes: z.number(),
+  license: z.string(),
+  vramMb: z.number(),
+  ready: z.boolean(),
+});
+export type LlmModelStatus = z.infer<typeof LlmModelStatusSchema>;
+
+/** `slopflow_llm_status` / `slopflow_llm_download` result (`slopflow::llm::LlmStatus`). */
+export const LlmStatusSchema = z.object({
+  runtime: z.enum(["cuda", "vulkan"]),
+  runtimeReady: z.boolean(),
+  runtimeDownloadBytes: z.number(),
+  planModelId: opt(z.string()),
+  models: z.array(LlmModelStatusSchema),
+  running: z.boolean(),
+  runningModelId: opt(z.string()),
+  downloading: z.boolean(),
+  lastError: opt(z.string()),
+});
+export type LlmStatus = z.infer<typeof LlmStatusSchema>;
+
+/** `slopflow://llm-download` event payload (`slopflow::llm::DownloadProgress`). */
+export const LlmDownloadProgressSchema = z.object({
+  item: z.string(),
+  receivedBytes: z.number(),
+  totalBytes: z.number(),
+  done: z.boolean(),
+  error: opt(z.string()),
+});
+export type LlmDownloadProgress = z.infer<typeof LlmDownloadProgressSchema>;
+
+/** `EvalMetrics` (contracts.rs). */
+export const EvalMetricsSchema = z.object({
+  samples: z.number(),
+  wer: z.number(),
+  editsPer100Words: z.number(),
+  zeroEditRate: z.number(),
+  hallucinationRate: z.number(),
+  falseFlipRate: z.number(),
+  entityRecall: z.number(),
+  latencyP50Ms: z.number(),
+  latencyP95Ms: z.number(),
+  latencyP99Ms: z.number(),
+});
+export type EvalMetrics = z.infer<typeof EvalMetricsSchema>;
+
+/** `GateDecision` (contracts.rs). */
+export const GateDecisionSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("promote"), summary: z.string() }),
+  z.object({ kind: z.literal("reject"), reasons: z.array(z.string()) }),
+]);
+export type GateDecision = z.infer<typeof GateDecisionSchema>;
+
+/** `training::AdapterRecord` (slopflow-core). */
+export const AdapterRecordSchema = z.object({
+  id: z.string(),
+  createdAt: z.number(),
+  baseModel: z.string(),
+  ggufPath: z.string(),
+  manifestPath: z.string(),
+  holdoutMetrics: EvalMetricsSchema,
+  activeMetricsAtTrain: EvalMetricsSchema,
+  decision: GateDecisionSchema,
+  status: z.enum(["candidate", "active", "retired", "rejected"]),
+});
+export type AdapterRecord = z.infer<typeof AdapterRecordSchema>;
+
+/** `slopflow_train_status` / `_promote` / `_rollback` result (`slopflow::training::TrainStatus`). */
+export const TrainStatusSchema = z.object({
+  trainerDir: opt(z.string()),
+  venvReady: z.boolean(),
+  registry: z.object({
+    version: z.number(),
+    adapters: z.array(AdapterRecordSchema),
+    history: z.array(z.string()),
+  }),
+});
+export type TrainStatus = z.infer<typeof TrainStatusSchema>;

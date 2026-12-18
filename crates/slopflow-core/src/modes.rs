@@ -38,10 +38,15 @@ impl VramEstimates {
             ("cohere-transcribe-2.0", 3200),
             ("whisper-large-v3-turbo", 1800),
             ("qwen3-asr-1.7b", 2400),
-            // Cleanup LLMs incl. KV cache for a small context (PLACEHOLDER)
-            ("qwen3-0.6b-cleanup", 900),
-            ("qwen3-1.7b-cleanup", 2000),
-            ("ministral-3-3b-parakeet-formatter", 2600),
+            // Cleanup LLMs, MEASURED loaded VRAM with a 4096-token context (BENCHMARKS §5, CUDA)
+            ("s1-mini-q4km", 950),
+            ("munrelscribe-nano-en-q4km", 965),
+            ("qwen3-4b-2507-q4km", 3140),
+            ("ministral3-3b-formatter-q4km", 2680),
+            // Pre-D-10 ids (aliases in `cleanup::catalog`)
+            ("qwen3-0.6b-cleanup", 950),
+            ("qwen3-1.7b-cleanup", 950),
+            ("ministral-3-3b-parakeet-formatter", 2680),
         ];
         Self::from_measured(rows.iter().map(|(k, v)| (k.to_string(), *v)), 3000)
     }
@@ -405,13 +410,12 @@ mod tests {
 
     #[test]
     fn max_quality_with_plenty_of_vram() {
-        let (p, w) = resolve(&inputs(QualityMode::MaxQuality, Some(snap(8188, 7500))));
+        let mut i = inputs(QualityMode::MaxQuality, Some(snap(8188, 7500)));
+        i.quality.vram_cap_mb = 7000;
+        let (p, w) = resolve(&i);
         assert_eq!(p.mode, QualityMode::MaxQuality);
         assert_eq!(p.asr_model_id, "cohere-transcribe-2.0");
-        assert_eq!(
-            p.cleanup_model_id.as_deref(),
-            Some("ministral-3-3b-parakeet-formatter")
-        );
+        assert_eq!(p.cleanup_model_id.as_deref(), Some("qwen3-4b-2507-q4km"));
         assert!(p.selective_second_pass);
         assert!(w.is_empty());
     }
@@ -419,10 +423,10 @@ mod tests {
     #[test]
     fn max_quality_respects_user_cap() {
         let mut i = inputs(QualityMode::MaxQuality, Some(snap(8188, 7500)));
-        i.quality.vram_cap_mb = 4500; // 3200 + 2600 = 5800 > 4500
+        i.quality.vram_cap_mb = 4500; // 3200 + 3140 > 4500; 3200 + 950 fits
         let (p, w) = resolve(&i);
         assert_eq!(p.mode, QualityMode::MaxQuality);
-        assert_eq!(p.cleanup_model_id.as_deref(), Some("qwen3-0.6b-cleanup"));
+        assert_eq!(p.cleanup_model_id.as_deref(), Some("s1-mini-q4km"));
         assert!(matches!(
             w[0],
             ModeWarning::InsufficientVram {
@@ -435,7 +439,7 @@ mod tests {
     #[test]
     fn max_degrades_to_balanced_when_free_vram_low() {
         let (p, w) = resolve(&inputs(QualityMode::MaxQuality, Some(snap(8188, 3000))));
-        // 3000 - 600 margin = 2400 free: neither Max variant fits, Balanced (1800) does.
+        // 3000 - 600 margin = 2400 free: neither Max variant fits, Balanced (1850) does.
         assert_eq!(p.mode, QualityMode::Balanced);
         assert_eq!(w.len(), 1);
     }

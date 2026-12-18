@@ -18,6 +18,9 @@
 //!   threshold in `create_detector` (managers/audio.rs).
 //! * audio_hold: replaces the hard-coded 30 s `STREAM_IDLE_TIMEOUT` (managers/audio.rs:21).
 //! * paste_guard: wraps `clipboard::paste` (clipboard.rs:902).
+//! * modes: quality-mode plan -> Handy's `selected_model` / `transcribe_accelerator`
+//!   (`commands::models::switch_active_model`), auto Gaming detector.
+//! * llm: supervised loopback llama-server for Polished cleanup, model/runtime downloads.
 //! * ui: overlay "Connecting mic…" state + tray quality-mode items.
 //!
 //! Keep every Handy-file edit to a one-line call into this module (upstream-merge rule).
@@ -32,6 +35,7 @@ pub mod llm;
 pub mod modes;
 pub mod paste_guard;
 pub mod pipeline;
+pub mod training;
 pub mod ui;
 
 use slopflow_core::paths::SlopFlowPaths;
@@ -132,5 +136,7 @@ pub fn start(app: &AppHandle) {
     {
         runtime.ptt = hotkey::start(app, settings.ptt);
     }
+    modes::start(app);
+    llm::start(app);
     app.manage(runtime);
 }

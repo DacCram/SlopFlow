@@ -73,9 +73,9 @@ impl Default for QualitySettings {
         QualitySettings {
             mode: QualityMode::Balanced,
             balanced_asr: "parakeet-unified-en-0.6b".into(),
-            balanced_cleanup: Some("qwen3-0.6b-cleanup".into()),
+            balanced_cleanup: Some("s1-mini-q4km".into()),
             max_asr: "cohere-transcribe-2.0".into(),
-            max_cleanup: Some("ministral-3-3b-parakeet-formatter".into()),
+            max_cleanup: Some("qwen3-4b-2507-q4km".into()),
             gaming_asr: "parakeet-tdt-0.6b-v2".into(),
             vram_cap_mb: 6000,
             auto_gaming: true,

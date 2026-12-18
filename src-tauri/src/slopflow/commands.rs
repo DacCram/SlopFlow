@@ -12,7 +12,7 @@ use super::learn::with_store;
 use super::{SlopFlowRuntime, SlopFlowState};
 use slopflow_core::contracts::{
     AppProfile, ConfusionPair, Diagnostics, DictationContext, DictationRecord, EndpointIdentity,
-    MicProfile, MicStatus, CONTRACT_VERSION,
+    MicProfile, MicStatus, ModePlan, QualityMode, CONTRACT_VERSION,
 };
 use slopflow_core::learning;
 use slopflow_core::settings::SlopFlowSettings;
@@ -34,6 +34,12 @@ where
         slopflow_get_diagnostics,
         slopflow_list_mics,
         slopflow_set_mic_profile,
+        slopflow_set_quality_mode,
+        slopflow_llm_status,
+        slopflow_llm_download,
+        slopflow_train_status,
+        slopflow_train_promote,
+        slopflow_train_rollback,
         slopflow_builtin_profiles,
         slopflow_learning_list_dictations,
         slopflow_learning_verify,
@@ -60,6 +66,7 @@ pub fn slopflow_get_settings(state: State<'_, SlopFlowState>) -> SlopFlowSetting
 /// Replace the settings and persist them atomically. Returns what was stored.
 #[tauri::command]
 pub fn slopflow_set_settings(
+    app: AppHandle,
     state: State<'_, SlopFlowState>,
     settings: SlopFlowSettings,
 ) -> Result<SlopFlowSettings, String> {
@@ -75,6 +82,8 @@ pub fn slopflow_set_settings(
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = settings.clone();
     super::audio::publish(&settings);
+    // Quality mode, VRAM cap, model choices or auto-gaming may have changed.
+    let _ = super::modes::replan(&app);
     Ok(settings)
 }
 
@@ -86,13 +95,19 @@ pub fn slopflow_get_diagnostics(app: AppHandle, state: State<'_, SlopFlowState>)
     let hook_active = app
         .try_state::<SlopFlowRuntime>()
         .is_some_and(|runtime| runtime.hook_active());
+    let (plan, warnings, _) = super::modes::snapshot();
     Diagnostics {
         contract_version: CONTRACT_VERSION,
         mode: settings.quality.mode,
+        asr_accelerator: plan.as_ref().map(|p| p.asr_accelerator),
+        plan,
+        warnings,
+        vram: super::modes::vram_snapshot(),
         mic: MicStatus {
             profile: settings.mic.active_profile,
             ..Default::default()
         },
+        llm_running: super::llm::is_running(),
         hook_active,
         ..Default::default()
     }
@@ -114,12 +129,64 @@ pub fn slopflow_list_mics() -> Result<Vec<EndpointIdentity>, String> {
 /// Switch the active mic profile (AirPods HFP / wired wideband / generic) and persist it.
 #[tauri::command]
 pub fn slopflow_set_mic_profile(
+    app: AppHandle,
     state: State<'_, SlopFlowState>,
     profile: MicProfile,
 ) -> Result<SlopFlowSettings, String> {
     let mut settings = state.settings();
     settings.mic.active_profile = profile;
-    slopflow_set_settings(state, settings)
+    slopflow_set_settings(app, state, settings)
+}
+
+/// Switch Balanced / Max Quality / Gaming, persist it and return the plan now in force
+/// (which may be a fallback, e.g. Max Quality without enough free VRAM).
+#[tauri::command]
+pub fn slopflow_set_quality_mode(
+    app: AppHandle,
+    state: State<'_, SlopFlowState>,
+    mode: QualityMode,
+) -> Result<ModePlan, String> {
+    let mut settings = state.settings();
+    settings.quality.mode = mode;
+    slopflow_set_settings(app.clone(), state, settings)?;
+    super::modes::current_plan(&app).ok_or_else(|| "no mode plan".to_string())
+}
+
+/// Cleanup-LLM files and process state for the settings page.
+#[tauri::command]
+pub fn slopflow_llm_status(app: AppHandle) -> super::llm::LlmStatus {
+    super::llm::status(&app)
+}
+
+/// Download and verify the llama.cpp runtime and a cleanup model (`modelId`, else the
+/// current plan's). Progress arrives on `slopflow://llm-download`.
+#[tauri::command]
+pub async fn slopflow_llm_download(
+    app: AppHandle,
+    model_id: Option<String>,
+) -> Result<super::llm::LlmStatus, String> {
+    super::llm::download(app, model_id).await
+}
+
+/// Personal cleanup-model adapters: trainer folder, venv presence, registry.
+#[tauri::command]
+pub fn slopflow_train_status(app: AppHandle) -> Result<super::training::TrainStatus, String> {
+    super::training::status(&app)
+}
+
+/// Activate a gate-approved adapter.
+#[tauri::command]
+pub fn slopflow_train_promote(
+    app: AppHandle,
+    id: String,
+) -> Result<super::training::TrainStatus, String> {
+    super::training::promote(&app, &id)
+}
+
+/// One-click rollback to the previous adapter (or the stock model).
+#[tauri::command]
+pub fn slopflow_train_rollback(app: AppHandle) -> Result<super::training::TrainStatus, String> {
+    super::training::rollback(&app)
 }
 
 /// Built-in app profiles (read-only in the UI; user profiles live in settings).

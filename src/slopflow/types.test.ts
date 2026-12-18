@@ -74,7 +74,7 @@ const settingsJson = {
   quality: {
     mode: "balanced",
     balancedAsr: "parakeet-unified-en-0.6b",
-    balancedCleanup: "qwen3-0.6b-cleanup",
+    balancedCleanup: "s1-mini-q4km",
     maxAsr: "cohere-transcribe-2.0",
     maxCleanup: null,
     gamingAsr: "parakeet-tdt-0.6b-v2",

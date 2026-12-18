@@ -48,6 +48,20 @@ export const COPY = {
   cleanupLevel: "Cleanup level",
   cleanupLevelDesc:
     "Raw pastes the transcript as is, Light fixes punctuation and fillers, Polished also tidies phrasing.",
+  cleanupModel: "Cleanup model",
+  cleanupModelDesc:
+    "Runs on this PC (127.0.0.1 only) for Polished cleanup. Downloaded once from the official source and checked against a pinned SHA-256.",
+  cleanupModelNone:
+    "This mode uses no cleanup model (rules-based cleanup only).",
+  cleanupModelInstalled: "Installed; loads on your next Polished dictation.",
+  cleanupModelLoaded: "Loaded and ready.",
+  cleanupModelMissing:
+    "Not downloaded: Polished falls back to rules-based cleanup.",
+  cleanupModelLicense:
+    "Custom licence: fine for personal use; read the model card before sharing it.",
+  download: "Download",
+  downloading: "Downloading",
+  downloadFailed: "Download failed",
   spokenCommands: "Spoken commands",
   spokenCommandsDesc: "Understand phrases like new line or period.",
 
@@ -243,3 +257,23 @@ export const PASTE_METHOD_LABEL: Record<string, string> = {
   uiaValue: "Set field value",
   unicodeTyping: "Type the text",
 };
+
+export const TRAINING = {
+  group: "Personal cleanup model",
+  activeAdapter: "Using your personal model",
+  stockModel: "Using the stock cleanup model.",
+  none: "No personal model trained yet. Training runs on this PC from verified dictations; see trainer/README.md.",
+  noVenv:
+    "The trainer environment is not set up on this PC yet (see trainer/README.md).",
+  rollback: "Roll back to the previous model",
+  promote: "Use this model",
+  wer: "WER",
+  hallucination: "hallucination",
+  samples: "hold-out samples",
+  status: {
+    candidate: "candidate",
+    active: "active",
+    retired: "retired",
+    rejected: "rejected by the gate",
+  },
+} as const;

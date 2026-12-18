@@ -14,9 +14,12 @@ import {
   PurgeResultSchema,
   EndpointIdentitySchema,
   LevelMeterSchema,
+  LlmDownloadProgressSchema,
+  LlmStatusSchema,
   ModePlanSchema,
   RecordTestResultSchema,
   SlopFlowSettingsSchema,
+  TrainStatusSchema,
   WithheldEventSchema,
   type AppProfile,
   type ConfusionPair,
@@ -26,11 +29,14 @@ import {
   type PurgeResult,
   type EndpointIdentity,
   type LevelMeter,
+  type LlmDownloadProgress,
+  type LlmStatus,
   type MicProfile,
   type ModePlan,
   type QualityMode,
   type RecordTestResult,
   type SlopFlowSettings,
+  type TrainStatus,
   type WithheldEvent,
 } from "./types";
 
@@ -46,6 +52,11 @@ export const COMMANDS = {
   listMics: "slopflow_list_mics",
   setMicProfile: "slopflow_set_mic_profile",
   setQualityMode: "slopflow_set_quality_mode",
+  llmStatus: "slopflow_llm_status",
+  llmDownload: "slopflow_llm_download",
+  trainStatus: "slopflow_train_status",
+  trainPromote: "slopflow_train_promote",
+  trainRollback: "slopflow_train_rollback",
   recordTest: "slopflow_record_test",
   learningListDictations: "slopflow_learning_list_dictations",
   learningVerify: "slopflow_learning_verify",
@@ -62,6 +73,7 @@ export const EVENTS = {
   level: "slopflow://level",
   modeChanged: "slopflow://mode-changed",
   withheld: "slopflow://withheld",
+  llmDownload: "slopflow://llm-download",
 } as const;
 
 /** Does a rejected `invoke` mean "this command is not registered (yet)"? */
@@ -119,6 +131,31 @@ export const setMicProfile = (profile: MicProfile) =>
 export const setQualityMode = (mode: QualityMode) =>
   call<ModePlan>(COMMANDS.setQualityMode, ModePlanSchema, { mode });
 
+/** `slopflow_llm_status() -> LlmStatus` */
+export const llmStatus = () =>
+  call<LlmStatus>(COMMANDS.llmStatus, LlmStatusSchema);
+
+/**
+ * `slopflow_llm_download({ modelId }) -> LlmStatus`: fetches and verifies the llama.cpp runtime
+ * and a cleanup model (the current plan's when `modelId` is omitted).
+ */
+export const llmDownload = (modelId?: string) =>
+  call<LlmStatus>(COMMANDS.llmDownload, LlmStatusSchema, {
+    modelId: modelId ?? null,
+  });
+
+/** `slopflow_train_status() -> TrainStatus` (personal cleanup-model adapters). */
+export const trainStatus = () =>
+  call<TrainStatus>(COMMANDS.trainStatus, TrainStatusSchema);
+
+/** `slopflow_train_promote({ id }) -> TrainStatus` */
+export const trainPromote = (id: string) =>
+  call<TrainStatus>(COMMANDS.trainPromote, TrainStatusSchema, { id });
+
+/** `slopflow_train_rollback() -> TrainStatus` */
+export const trainRollback = () =>
+  call<TrainStatus>(COMMANDS.trainRollback, TrainStatusSchema);
+
 /**
  * `slopflow_record_test({ seconds }) -> RecordTestResult`
  * Records `seconds` (default 4) from the active mic and returns absolute paths of the raw and
@@ -151,6 +188,10 @@ export const onModeChanged = (handler: (p: ModePlan) => void) =>
 /** `slopflow://withheld` ({ text, reason }). */
 export const onWithheld = (handler: (w: WithheldEvent) => void) =>
   subscribe(EVENTS.withheld, WithheldEventSchema, handler);
+
+/** `slopflow://llm-download` progress while `llmDownload` runs. */
+export const onLlmDownload = (handler: (p: LlmDownloadProgress) => void) =>
+  subscribe(EVENTS.llmDownload, LlmDownloadProgressSchema, handler);
 
 // ---- learning / review / profiles (P2-C). Backend not wired yet: expect "unavailable". ----
 

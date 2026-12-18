@@ -1,6 +1,7 @@
 //! Loopback `llama-server` supervisor + OpenAI-style HTTP backend (DECISIONS D-11).
 //!
-//! * Binds ONLY `127.0.0.1`, random free port, random per-run `--api-key`.
+//! * Binds ONLY `127.0.0.1`, random free port, random per-run API key passed through the
+//!   `LLAMA_API_KEY` environment variable (never argv, which other processes can read).
 //! * Speculative-decoding / idle-sleep flag NAMES are data (`spec_args` / `extra_args`), verified
 //!   by another package against the real binary — nothing here hard-codes them.
 //! * Idle unload = the owner calls [`LlmServer::should_unload`] and drops/stops the server, which
@@ -42,6 +43,8 @@ pub struct LlmServerConfig {
     pub spec_args: Vec<String>,
     /// Max time to wait for `/health` to report ready.
     pub start_timeout_ms: u32,
+    /// Where the server's stderr goes (startup errors, CUDA/Vulkan messages). None = discarded.
+    pub log_file: Option<PathBuf>,
 }
 
 impl LlmServerConfig {
@@ -56,19 +59,18 @@ impl LlmServerConfig {
             speculative: false,
             spec_args: vec![],
             start_timeout_ms: 30_000,
+            log_file: None,
         }
     }
 
-    /// Argument list for a given port/key (exposed for tests and diagnostics; the key is
-    /// redacted by callers before logging).
-    pub fn build_args(&self, port: u16, api_key: &str) -> Vec<String> {
+    /// Argument list for a given port (exposed for tests and diagnostics). It never contains
+    /// the API key: [`LlmServer::start`] passes that as `LLAMA_API_KEY`.
+    pub fn build_args(&self, port: u16) -> Vec<String> {
         let mut a: Vec<String> = vec![
             "--host".into(),
             LOOPBACK.into(),
             "--port".into(),
             port.to_string(),
-            "--api-key".into(),
-            api_key.to_string(),
             "-m".into(),
             self.model.to_string_lossy().into_owned(),
             "-ngl".into(),
@@ -244,13 +246,33 @@ pub struct LlmServer {
 impl LlmServer {
     /// Spawn `llama-server` and wait until `/health` is ready (or the child dies / times out).
     pub fn start(cfg: &LlmServerConfig) -> Result<Self, LlmServerError> {
+        Self::start_with(cfg, |_| {})
+    }
+
+    /// Like [`LlmServer::start`], calling `on_spawn(pid)` right after the child exists and
+    /// before the (possibly long) model load, e.g. to tie the child's lifetime to ours.
+    pub fn start_with(
+        cfg: &LlmServerConfig,
+        on_spawn: impl FnOnce(u32),
+    ) -> Result<Self, LlmServerError> {
         let port = free_port()?;
         let key = random_key();
+        let stderr = cfg
+            .log_file
+            .as_ref()
+            .and_then(|p| std::fs::File::create(p).ok())
+            .map(Stdio::from)
+            .unwrap_or_else(Stdio::null);
         let mut cmd = Command::new(&cfg.exe);
-        cmd.args(cfg.build_args(port, &key))
+        cmd.args(cfg.build_args(port))
+            .env("LLAMA_API_KEY", &key)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null());
+            .stderr(stderr);
+        if let Some(dir) = cfg.exe.parent() {
+            // The CUDA/Vulkan DLLs sit next to llama-server.exe.
+            cmd.current_dir(dir);
+        }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -259,6 +281,7 @@ impl LlmServer {
         let child = cmd
             .spawn()
             .map_err(|e| LlmServerError::Spawn(format!("{}: {e}", cfg.exe.display())))?;
+        on_spawn(child.id());
         let server = LlmServer {
             child: Mutex::new(Some(child)),
             backend: LlmHttpBackend::new(port, key),
@@ -289,6 +312,12 @@ impl LlmServer {
 
     pub fn port(&self) -> u16 {
         self.backend.port
+    }
+
+    /// OS process id of the running child (for tying its lifetime to ours).
+    pub fn pid(&self) -> Option<u32> {
+        let g = self.child.lock().unwrap_or_else(|e| e.into_inner());
+        g.as_ref().map(|c| c.id())
     }
 
     /// Milliseconds since this server object was created (the clock used by `should_unload`).
@@ -478,14 +507,14 @@ mod tests {
         let mut cfg = LlmServerConfig::new("llama-server.exe".into(), "m.gguf".into());
         cfg.extra_args = vec!["--extra".into()];
         cfg.spec_args = vec!["--draft".into(), "d.gguf".into()];
-        let a = cfg.build_args(1234, "key");
+        let a = cfg.build_args(1234);
         let i = a.iter().position(|x| x == "--host").unwrap();
         assert_eq!(a[i + 1], "127.0.0.1");
-        assert!(a.contains(&"--api-key".to_string()));
+        assert!(!a.contains(&"--api-key".to_string()));
         assert!(a.contains(&"--extra".to_string()));
         assert!(!a.contains(&"--draft".to_string()));
         cfg.speculative = true;
-        assert!(cfg.build_args(1234, "key").contains(&"--draft".to_string()));
+        assert!(cfg.build_args(1234).contains(&"--draft".to_string()));
     }
 
     #[test]

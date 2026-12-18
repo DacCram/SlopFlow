@@ -95,12 +95,22 @@ pub fn begin_session(app: &AppHandle) {
     #[cfg(windows)]
     {
         let settings = settings(app);
+        let app = app.clone();
         let spawned = std::thread::Builder::new()
             .name("slopflow-press-context".into())
             .spawn(move || {
                 let Some(ctx) = capture_press_context(settings.as_ref()) else {
                     return;
                 };
+                // Load the cleanup LLM while the user is still talking.
+                if let Some(s) = settings.as_ref() {
+                    let level = profile_for(s, &ctx)
+                        .map(|p| profiles::effective_cleanup(&p, s.cleanup.level))
+                        .unwrap_or(s.cleanup.level);
+                    if level == CleanupLevel::Polished {
+                        super::llm::prewarm(&app);
+                    }
+                }
                 if SESSION.load(Ordering::Acquire) == session {
                     if let Ok(mut guard) = PRESS.lock() {
                         *guard = Some((session, ctx));

@@ -114,9 +114,12 @@ fn record_and_observe(
         asr_model_id: handy.selected_model.clone(),
         cleanup_model_id: processed
             .used_llm
-            .then(|| super::llm::model_id(settings))
+            .then(super::llm::running_model_id)
             .flatten(),
-        mode: settings.quality.mode,
+        mode: super::modes::snapshot()
+            .0
+            .map(|p| p.mode)
+            .unwrap_or(settings.quality.mode),
         latency: StageLatency::default(),
     };
     let id = match with_store(app, |s| s.insert_dictation(&record, &processed.ctx)) {
