@@ -15,7 +15,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetGUIThreadInfo, GetShellWindow,
-    GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, GUITHREADINFO,
+    GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsZoomed, GUITHREADINFO,
 };
 
 /// File name (no directory) of a full image path.
@@ -57,9 +57,12 @@ fn class_name(hwnd: HWND) -> String {
 fn is_fullscreen(hwnd: HWND) -> bool {
     // SAFETY: plain window queries; out-structs are valid and correctly sized.
     unsafe {
+        // A maximized window covers the monitor when the taskbar auto-hides; it is not a
+        // fullscreen app.
         if hwnd == GetDesktopWindow()
             || hwnd == GetShellWindow()
             || is_shell_class(&class_name(hwnd))
+            || IsZoomed(hwnd).as_bool()
         {
             return false;
         }

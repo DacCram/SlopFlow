@@ -180,6 +180,23 @@ pub fn press_context() -> Option<DictationContext> {
     })
 }
 
+/// Handy keeps a history row and the recording of every dictation. When this dictation's press
+/// context is sensitive (password field, private window, excluded app) SlopFlow keeps neither:
+/// it deletes the recording `file_name` and returns true so the caller skips the history row.
+pub fn keep_out_of_history(app: &AppHandle, file_name: &str) -> bool {
+    if !press_context().is_some_and(|c| c.is_sensitive()) {
+        return false;
+    }
+    if let Some(hm) = app.try_state::<std::sync::Arc<crate::managers::history::HistoryManager>>() {
+        let path = hm.recordings_dir().join(file_name);
+        if let Err(e) = std::fs::remove_file(&path) {
+            log::warn!("SlopFlow: could not delete a sensitive recording: {e}");
+        }
+    }
+    log::info!("SlopFlow: sensitive target; this dictation is not kept in history");
+    true
+}
+
 /// What SlopFlow made of the current dictation (for learning after the paste).
 pub fn take_current() -> Option<Processed> {
     let current = SESSION.load(Ordering::Acquire);

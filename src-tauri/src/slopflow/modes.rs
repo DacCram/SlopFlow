@@ -111,11 +111,16 @@ pub fn replan(app: &AppHandle) -> Option<(ModePlan, Vec<ModeWarning>)> {
     drop(st);
     if changed {
         log::info!(
-            "SlopFlow mode: {:?} (ASR {} on {:?}, cleanup {:?}, est. {} MiB){}",
+            "SlopFlow mode: {:?} (ASR {} on {}, cleanup {:?} on {:?}, est. {} MiB){}",
             plan.mode,
             plan.asr_model_id,
-            plan.asr_accelerator,
+            if plan.asr_accelerator == Accelerator::Cpu {
+                "CPU"
+            } else {
+                "GPU (Vulkan)"
+            },
             plan.cleanup_model_id,
+            plan.asr_accelerator,
             plan.est_vram_mb,
             if warnings.is_empty() {
                 String::new()
@@ -155,13 +160,14 @@ fn apply_asr(app: &AppHandle, plan: &ModePlan) {
         }
     }
 
-    if handy.selected_model == plan.asr_model_id {
-        return;
-    }
     let Some(mm) = app.try_state::<std::sync::Arc<crate::managers::model::ModelManager>>() else {
         return;
     };
-    let Some(info) = mm.get_model_info(&plan.asr_model_id) else {
+    let asr_id = registry_model_id(&mm, &plan.asr_model_id);
+    if handy.selected_model == asr_id {
+        return;
+    }
+    let Some(info) = mm.get_model_info(&asr_id) else {
         log::warn!(
             "SlopFlow mode: ASR model {} is not in the catalogue; keeping {}",
             plan.asr_model_id,
@@ -170,7 +176,7 @@ fn apply_asr(app: &AppHandle, plan: &ModePlan) {
         return;
     };
     if info.is_downloaded {
-        switch_asr(app, &plan.asr_model_id);
+        switch_asr(app, &asr_id);
         return;
     }
     if info.is_downloading {
@@ -182,7 +188,8 @@ fn apply_asr(app: &AppHandle, plan: &ModePlan) {
         handy.selected_model
     );
     let app = app.clone();
-    let id = plan.asr_model_id.clone();
+    let planned = plan.asr_model_id.clone();
+    let id = asr_id;
     tauri::async_runtime::spawn(async move {
         let mm = app
             .state::<std::sync::Arc<crate::managers::model::ModelManager>>()
@@ -191,13 +198,37 @@ fn apply_asr(app: &AppHandle, plan: &ModePlan) {
         match mm.download_model(&id).await {
             Ok(()) => {
                 // Only switch if the plan still wants this model.
-                if current_plan(&app).is_some_and(|p| p.asr_model_id == id) {
+                if current_plan(&app).is_some_and(|p| p.asr_model_id == planned) {
                     switch_asr(&app, &id);
                 }
             }
             Err(e) => log::warn!("SlopFlow mode: ASR model {id} download failed: {e}"),
         }
     });
+}
+
+/// Handy's registry id for a quality-mode ASR id. `slopflow.json` uses the catalogue's short id
+/// (`parakeet-unified-en-0.6b`, the Hugging Face repo name without `-gguf`); Handy's registry
+/// uses `<repository>/<default file>`. A registry or custom-model id passes through unchanged.
+fn registry_model_id(mm: &crate::managers::model::ModelManager, id: &str) -> String {
+    use crate::managers::model::ModelSource;
+    if mm.get_model_info(id).is_some() {
+        return id.to_string();
+    }
+    crate::catalog::CATALOG
+        .iter()
+        .find(|d| match &d.source {
+            ModelSource::HuggingFace { repo_id, .. } => {
+                repo_id
+                    .rsplit('/')
+                    .next()
+                    .and_then(|n| n.strip_suffix("-gguf"))
+                    == Some(id)
+            }
+            _ => false,
+        })
+        .map(|d| d.id.clone())
+        .unwrap_or_else(|| id.to_string())
 }
 
 fn switch_asr(app: &AppHandle, id: &str) {

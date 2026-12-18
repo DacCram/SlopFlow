@@ -267,8 +267,33 @@ impl GamingConfig {
     }
 }
 
-/// Foreground processes that are fullscreen-ish but not games.
+/// Foreground processes that are fullscreen-ish but not games. Apps with a built-in profile
+/// (browsers, chat, editors, AI apps; see `profiles::categorize`) are excluded as well.
 const NON_GAME_PROCESSES: &[&str] = &[
+    "vlc.exe",
+    "mpv.exe",
+    "mpc-hc64.exe",
+    "mpc-be64.exe",
+    "potplayermini64.exe",
+    "wmplayer.exe",
+    "microsoft.media.player.exe",
+    "video.ui.exe",
+    "spotify.exe",
+    "photos.exe",
+    "microsoft.photos.exe",
+    "winword.exe",
+    "excel.exe",
+    "powerpnt.exe",
+    "onenote.exe",
+    "outlook.exe",
+    "acrobat.exe",
+    "acrord32.exe",
+    "notepad.exe",
+    "notepad++.exe",
+    "zoom.exe",
+    "msedgewebview2.exe",
+    "snippingtool.exe",
+    "screenclippinghost.exe",
     "explorer.exe",
     "searchhost.exe",
     "searchapp.exe",
@@ -317,6 +342,8 @@ impl GamingDetector {
                 && f.process_id != self.cfg.own_pid
                 && !name.is_empty()
                 && !NON_GAME_PROCESSES.contains(&name.as_str())
+                && crate::profiles::categorize(&f.process_name, &f.window_title)
+                    == AppCategory::Other
             {
                 return Some(format!("fullscreen app {}", f.process_name));
             }
@@ -548,6 +575,27 @@ mod tests {
             vram_pressure_pct: 85,
             own_pid: 1,
         })
+    }
+
+    #[test]
+    fn fullscreen_apps_that_are_not_games_never_enter() {
+        for name in [
+            "claude.exe",
+            "chrome.exe",
+            "Code.exe",
+            "vlc.exe",
+            "WINWORD.EXE",
+        ] {
+            let mut d = det();
+            let fg = ForegroundInfo {
+                process_name: name.into(),
+                ..game_fg()
+            };
+            for t in [0, 5_000, 60_000] {
+                assert!(d.update(t, Some(&fg), None).is_none(), "{name}");
+            }
+            assert!(!d.active(), "{name}");
+        }
     }
 
     #[test]

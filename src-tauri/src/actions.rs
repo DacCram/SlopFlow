@@ -863,7 +863,9 @@ impl ShortcutAction for TranscribeAction {
                             }
 
                             // Save to history if WAV was saved
-                            if wav_saved {
+                            if wav_saved
+                                && !crate::slopflow::pipeline::keep_out_of_history(&ah, &file_name)
+                            {
                                 if let Err(err) = hm.save_entry(
                                     file_name,
                                     transcription,
@@ -1017,7 +1019,9 @@ impl ShortcutAction for TranscribeAction {
                                 .with_detail(err.to_string()),
                             );
                             // Save entry with empty text so user can retry
-                            if wav_saved {
+                            if wav_saved
+                                && !crate::slopflow::pipeline::keep_out_of_history(&ah, &file_name)
+                            {
                                 if let Err(save_err) = hm.save_entry(
                                     file_name,
                                     String::new(),
