@@ -8,11 +8,11 @@
 //! `src/bindings.ts` stays byte-identical to upstream Handy's; the frontend uses the
 //! hand-mirrored types in `src/slopflow/types.ts`.
 
-use super::SlopFlowState;
+use super::{SlopFlowRuntime, SlopFlowState};
 use slopflow_core::contracts::{Diagnostics, MicStatus, CONTRACT_VERSION};
 use slopflow_core::settings::SlopFlowSettings;
 use tauri::ipc::Invoke;
-use tauri::{State, Wry};
+use tauri::{AppHandle, Manager, State, Wry};
 
 /// Prefix that routes an IPC call to SlopFlow's handler instead of Handy's.
 const PREFIX: &str = "slopflow_";
@@ -22,7 +22,8 @@ pub fn wrap_invoke_handler<H>(handy: H) -> impl Fn(Invoke<Wry>) -> bool + Send +
 where
     H: Fn(Invoke<Wry>) -> bool + Send + Sync + 'static,
 {
-    let slopflow = tauri::generate_handler![
+    // The fn-pointer type gives the macro's closure its runtime (`Wry`); nothing is captured.
+    let slopflow: fn(Invoke<Wry>) -> bool = tauri::generate_handler![
         slopflow_get_settings,
         slopflow_set_settings,
         slopflow_get_diagnostics,
@@ -64,8 +65,11 @@ pub fn slopflow_set_settings(
 /// Snapshot for the diagnostics page. Fields are filled in as their subsystems are wired
 /// (mic session P1-B, modes/VRAM P1-C, hook P1-A); until then they report defaults.
 #[tauri::command]
-pub fn slopflow_get_diagnostics(state: State<'_, SlopFlowState>) -> Diagnostics {
+pub fn slopflow_get_diagnostics(app: AppHandle, state: State<'_, SlopFlowState>) -> Diagnostics {
     let settings = state.settings();
+    let hook_active = app
+        .try_state::<SlopFlowRuntime>()
+        .is_some_and(|runtime| runtime.hook_active());
     Diagnostics {
         contract_version: CONTRACT_VERSION,
         mode: settings.quality.mode,
@@ -73,6 +77,7 @@ pub fn slopflow_get_diagnostics(state: State<'_, SlopFlowState>) -> Diagnostics 
             profile: settings.mic.active_profile,
             ..Default::default()
         },
+        hook_active,
         ..Default::default()
     }
 }

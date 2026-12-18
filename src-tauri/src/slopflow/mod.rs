@@ -1,8 +1,10 @@
 //! SlopFlow glue between `slopflow-core` / `slopflow-win` and the Handy app.
 //!
 //! Wired in P1-0: `src-tauri/Cargo.toml` depends on both crates by path, and `lib.rs` has
-//! exactly three one-line hooks — `mod slopflow;`, `slopflow::init(app)` in setup, and
-//! `slopflow::commands::wrap_invoke_handler(..)` around Handy's specta invoke handler.
+//! four one-line hooks — `mod slopflow;`, `slopflow::init(app)` in setup (all modes),
+//! `slopflow::start(&app_handle)` after Handy's core init (interactive app only, never the
+//! headless CLI), and `slopflow::commands::wrap_invoke_handler(..)` around Handy's specta
+//! invoke handler.
 //! SlopFlow commands are deliberately kept out of `tauri-specta` (and so out of the generated
 //! `src/bindings.ts`); their TypeScript types are mirrored by hand in `src/slopflow/types.ts`.
 //!
@@ -19,6 +21,7 @@
 
 pub mod audio_hold;
 pub mod commands;
+#[cfg(windows)]
 pub mod hotkey;
 pub mod modes;
 pub mod paste_guard;
@@ -28,7 +31,7 @@ pub mod ui;
 use slopflow_core::paths::SlopFlowPaths;
 use slopflow_core::settings::SlopFlowSettings;
 use std::sync::Mutex;
-use tauri::Manager;
+use tauri::{AppHandle, Manager};
 
 /// App-wide SlopFlow state, managed by Tauri (`app.state::<SlopFlowState>()`).
 pub struct SlopFlowState {
@@ -87,4 +90,38 @@ pub fn init(app: &tauri::App) {
         paths,
         settings: Mutex::new(settings),
     });
+}
+
+/// Live SlopFlow subsystems started by [`start`]. Dropping it uninstalls the hooks.
+#[derive(Default)]
+pub struct SlopFlowRuntime {
+    #[cfg(windows)]
+    pub ptt: Option<hotkey::PttRuntime>,
+}
+
+impl SlopFlowRuntime {
+    /// Caps Lock hook installed and healthy (diagnostics).
+    pub fn hook_active(&self) -> bool {
+        #[cfg(windows)]
+        {
+            self.ptt.as_ref().is_some_and(|p| p.is_active())
+        }
+        #[cfg(not(windows))]
+        {
+            false
+        }
+    }
+}
+
+/// Start the interactive subsystems (Caps Lock push-to-talk). Called once from `lib.rs` right
+/// after Handy's `initialize_core_logic`; never in headless CLI mode.
+pub fn start(app: &AppHandle) {
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let mut runtime = SlopFlowRuntime::default();
+    #[cfg(windows)]
+    {
+        let cfg = app.state::<SlopFlowState>().settings().ptt;
+        runtime.ptt = hotkey::start(app, cfg);
+    }
+    app.manage(runtime);
 }
