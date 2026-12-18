@@ -27,5 +27,6 @@ pub mod ptt;
 pub mod session;
 pub mod spoken;
 pub mod text;
+pub mod training;
 
 pub use contracts::*;

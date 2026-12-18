@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "slopflow-trainer"
+version = "0.1.0"
+description = "Isolated QLoRA trainer for the SlopFlow cleanup LLM. Never needed at dictation runtime."
+requires-python = ">=3.11,<3.14"
+dependencies = []
+
+[project.optional-dependencies]
+# Heavy stack, imported lazily inside the train/eval/export commands only.
+train = [
+  "torch>=2.4",
+  "transformers>=4.46",
+  "peft>=0.13",
+  "trl>=0.12",
+  "datasets>=3.0",
+  "bitsandbytes>=0.43",
+  "accelerate>=1.0",
+  "safetensors>=0.4",
+]
+dev = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["slopflow_trainer"]
+
+[tool.setuptools.package-data]
+slopflow_trainer = ["prompt.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
