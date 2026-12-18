@@ -103,7 +103,8 @@ Synthetic key events are tagged as injected and ignored by the hook, so the PTT 
 - **MSIX virtualization:** the Claude desktop app is MSIX-packaged, so writes to `%LOCALAPPDATA%`/`%APPDATA%` from its shells (and from subagents) land in `...\Packages\Claude_pzs8sxrjxfjjc\LocalCache`. Native `src-tauri` builds, app runs and benches must start from the Terminal panel: `C:\dev\slopflow-bench\tools\native.ps1 -Step test|clippy|check|dev|build -Repo <checkout> -Tag <name>` (log + exit code in `C:\dev\slopflow-bench\logs\`). Crate-only `cargo test --workspace` works anywhere.
 - Builds share one target dir: the terminal sets `$env:CARGO_TARGET_DIR = 'C:\dev\SlopFlow\src-tauri\target'`.
 - Bench data (models, llama.cpp builds, corpora, venvs) lives in `C:\dev\slopflow-bench\{asr,llm}`, outside the repo. `C:\dev\slopflow-bench\tools\smoke.ps1` (smoke run of a build) and `portable_check.ps1` (portable zip end to end) run from the Terminal panel; trainer tests use `C:\dev\slopflow-bench\tools\pytest-venv`.
-- Git: repo-local `core.autocrlf input`; Prettier `endOfLine: lf`. Write repo files with an editor or Python, never PowerShell `Set-Content` (BOM/CRLF).
+- Git: repo-local `core.autocrlf input`; Prettier `endOfLine: lf`. Write repo files with an editor or Python, never PowerShell `Set-Content` (BOM/CRLF). GitHub's Windows runners check out with `core.autocrlf=true`: any file a test compares byte for byte needs a `text eol=lf` line in `.gitattributes` (as `trainer/slopflow_trainer/prompt.txt` has).
+- CI (`.github/workflows/slopflow-ci.yml`, `slopflow-windows-build.yml`) runs on every push to `main`; check it with `gh run list --repo DacCram/SlopFlow` (plain `gh` defaults to the upstream Handy repo).
 - Worktrees created by the agent tool may start from origin's unrelated "Initial commit"; every brief tells the worker to `git reset --hard <base>`.
 
 ## Blockers / failed approaches / known limitations
