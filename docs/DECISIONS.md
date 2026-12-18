@@ -88,9 +88,9 @@ Measured on the target PC (2026-12-18, probe in `C:\dev\slopflow-bench\probe`, a
 `WH_KEYBOARD_LL` hook that swallows VK_CAPITAL vs. one that passes it through):
 
 | Hook verdict | `GetAsyncKeyState(VK_CAPITAL)` while held | Raw Input `WM_INPUT` events | Caps toggle state changed |
-|---|---|---|---|
-| swallow | never "down" | 0 | no |
-| pass through | "down" | 2 | yes |
+| ------------ | ----------------------------------------- | --------------------------- | ------------------------- |
+| swallow      | never "down"                              | 0                           | no                        |
+| pass through | "down"                                    | 2                           | yes                       |
 
 So once a low-level hook swallows the key, neither `GetAsyncKeyState` nor Raw Input can see
 it: a watchdog built on either is blind. `handy-keys` also hides auto-repeat from its
