@@ -13,6 +13,7 @@
     "otherLanguages": "لغات أخرى"
   },
   "sidebar": {
+    "slopflow": "SlopFlow",
     "general": "عام",
     "models": "النماذج",
     "advanced": "متقدم",

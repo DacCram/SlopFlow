@@ -13,6 +13,7 @@
     "otherLanguages": "Інші мови"
   },
   "sidebar": {
+    "slopflow": "SlopFlow",
     "general": "Загальні",
     "models": "Моделі",
     "advanced": "Розширені",

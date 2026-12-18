@@ -13,6 +13,7 @@
     "otherLanguages": "Bahasa Lain"
   },
   "sidebar": {
+    "slopflow": "SlopFlow",
     "general": "Umum",
     "models": "Model",
     "advanced": "Lanjutan",
