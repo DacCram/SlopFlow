@@ -147,6 +147,11 @@ fn apply_asr(app: &AppHandle, plan: &ModePlan) {
             app.try_state::<std::sync::Arc<crate::managers::transcription::TranscriptionManager>>()
         {
             tm.reload_model_on_next_use();
+            if wanted_acc == TranscribeAcceleratorSetting::Cpu {
+                // Gaming: hand the VRAM back now rather than at the next dictation. Non-blocking;
+                // a transcription in progress finishes first, the next one loads on CPU.
+                tm.request_unload();
+            }
         }
     }
 

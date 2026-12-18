@@ -47,8 +47,8 @@ impl MicSettings {
 }
 
 /// Model ids are Handy catalog ids (`src-tauri/src/catalog/catalog.json`) for ASR and
-/// SlopFlow LLM manifest ids for cleanup. Defaults are PROVISIONAL until docs/BENCHMARKS.md
-/// has target-hardware results (see DECISIONS D-10).
+/// Per-mode ASR (Handy catalogue ids) and cleanup (`cleanup::catalog` ids). Defaults are the
+/// target-hardware measurements in docs/BENCHMARKS.md §2–§5 (DECISIONS D-10).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct QualitySettings {
@@ -76,7 +76,7 @@ impl Default for QualitySettings {
             balanced_cleanup: Some("s1-mini-q4km".into()),
             max_asr: "cohere-transcribe-2.0".into(),
             max_cleanup: Some("qwen3-4b-2507-q4km".into()),
-            gaming_asr: "parakeet-tdt-0.6b-v2".into(),
+            gaming_asr: "parakeet-unified-en-0.6b".into(),
             vram_cap_mb: 6000,
             auto_gaming: true,
             gaming_vram_pressure_pct: 85,

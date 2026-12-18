@@ -77,7 +77,7 @@ const settingsJson = {
     balancedCleanup: "s1-mini-q4km",
     maxAsr: "cohere-transcribe-2.0",
     maxCleanup: null,
-    gamingAsr: "parakeet-tdt-0.6b-v2",
+    gamingAsr: "parakeet-unified-en-0.6b",
     vramCapMb: 6000,
     autoGaming: true,
     gamingVramPressurePct: 85,

@@ -30,14 +30,15 @@ impl VramEstimates {
     /// [`VramEstimates::from_measured`] / [`VramEstimates::set`].
     pub fn provisional() -> Self {
         let rows: &[(&str, u32)] = &[
-            // ASR (PLACEHOLDER)
-            ("parakeet-unified-en-0.6b", 900),
-            ("parakeet-tdt-0.6b-v2", 900),
-            ("parakeet-tdt-0.6b-v3", 900),
-            ("cohere-transcribe-2.0-nano", 1000),
-            ("cohere-transcribe-2.0", 3200),
-            ("whisper-large-v3-turbo", 1800),
-            ("qwen3-asr-1.7b", 2400),
+            // ASR, MEASURED resident VRAM while transcribing on Vulkan (BENCHMARKS §2).
+            // Ids are Handy catalogue ids (case-sensitive).
+            ("parakeet-unified-en-0.6b", 767),
+            ("parakeet-tdt-0.6b-v2", 753),
+            ("parakeet-tdt-0.6b-v3", 382),
+            ("cohere-transcribe-2.0-nano", 612),
+            ("cohere-transcribe-2.0", 2387),
+            ("whisper-large-v3-turbo", 1050),
+            ("Qwen3-ASR-1.7B", 2528),
             // Cleanup LLMs, MEASURED loaded VRAM with a 4096-token context (BENCHMARKS §5, CUDA)
             ("s1-mini-q4km", 950),
             ("munrelscribe-nano-en-q4km", 965),
@@ -410,8 +411,8 @@ mod tests {
 
     #[test]
     fn max_quality_with_plenty_of_vram() {
-        let mut i = inputs(QualityMode::MaxQuality, Some(snap(8188, 7500)));
-        i.quality.vram_cap_mb = 7000;
+        // Default 6000 MB cap: 2387 + 3140 = 5527 fits.
+        let i = inputs(QualityMode::MaxQuality, Some(snap(8188, 7500)));
         let (p, w) = resolve(&i);
         assert_eq!(p.mode, QualityMode::MaxQuality);
         assert_eq!(p.asr_model_id, "cohere-transcribe-2.0");
@@ -423,7 +424,7 @@ mod tests {
     #[test]
     fn max_quality_respects_user_cap() {
         let mut i = inputs(QualityMode::MaxQuality, Some(snap(8188, 7500)));
-        i.quality.vram_cap_mb = 4500; // 3200 + 3140 > 4500; 3200 + 950 fits
+        i.quality.vram_cap_mb = 4500; // 2387 + 3140 > 4500; 2387 + 950 fits
         let (p, w) = resolve(&i);
         assert_eq!(p.mode, QualityMode::MaxQuality);
         assert_eq!(p.cleanup_model_id.as_deref(), Some("s1-mini-q4km"));
@@ -439,7 +440,7 @@ mod tests {
     #[test]
     fn max_degrades_to_balanced_when_free_vram_low() {
         let (p, w) = resolve(&inputs(QualityMode::MaxQuality, Some(snap(8188, 3000))));
-        // 3000 - 600 margin = 2400 free: neither Max variant fits, Balanced (1850) does.
+        // 3000 - 600 margin = 2400 free: neither Max variant (5527, 3337) fits, Balanced (1717) does.
         assert_eq!(p.mode, QualityMode::Balanced);
         assert_eq!(w.len(), 1);
     }
@@ -481,7 +482,7 @@ mod tests {
     fn requested_gaming_is_cpu_only() {
         let (p, w) = resolve(&inputs(QualityMode::Gaming, Some(snap(8188, 7000))));
         assert_eq!(p.mode, QualityMode::Gaming);
-        assert_eq!(p.asr_model_id, "parakeet-tdt-0.6b-v2");
+        assert_eq!(p.asr_model_id, "parakeet-unified-en-0.6b");
         assert!(!p.speculative_decoding);
         assert!(w.is_empty());
     }
