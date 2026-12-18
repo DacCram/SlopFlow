@@ -1,45 +1,35 @@
 # SlopFlow: Progress & Handoff
 
-Last updated: 2026-12-18 (cloud session, Claude Code lead). Branch: `claude/laughing-rubin-ft8sf5`.
-Next session: run **locally on the Windows 11 target PC** (Claude Code or Antigravity). Start
-with "Next actions" below.
+Last updated: 2026-12-18 (local Windows 11 target PC, Claude Code lead). Branch: `claude/laughing-rubin-ft8sf5`.
 
-## Current phase: **Phase 0** (repo, contracts, benchmarks). Partially complete.
+> **Phases 1–3 continue on branch `slopflow/phase-1`.** Its `docs/PROGRESS.md` is the live
+> hand-off (state, next actions, on-device checks). This file records Phase 0 only.
+
+## Current phase: **Phase 0** (repo, contracts, benchmarks). Complete.
 
 ### Phase 0 gate checklist
 
-Done (portable work, in the cloud VM):
+Done in the cloud VM:
 
 - [x] Imported Handy `main` @ `da0efb5e` (v0.10.3) with full history; `upstream` = cjpais/Handy, `origin` = DacCram/SlopFlow.
 - [x] Rebranded identity (DECISIONS D-04): productName `SlopFlow`, identifier `com.slopflow.app`, updater endpoint → SlopFlow, updater artifacts off, update checks default off, Handy Azure `signCommand` removed, portable marker `SlopFlow Portable Mode` (portable.rs + NSIS), window title and tray tooltip.
 - [x] Storage paths (D-05): `%LOCALAPPDATA%\SlopFlow` (data/models/history/logs) and `%APPDATA%\SlopFlow` (settings), in `src-tauri/src/portable.rs`.
 - [x] Frozen contracts v1: `crates/slopflow-core/src/{contracts,settings,paths}.rs`. Module boundaries are stubbed with their planned APIs.
-- [x] `crates/slopflow-win` skeleton (empty on non-Windows; module plan documented).
-- [x] `src-tauri/src/slopflow/` glue skeleton (docs-only stubs, **not wired**; see D-03).
-- [x] `AGENTS.md` (provider-agnostic, with Handy's original guide kept below it) and a thin `CLAUDE.md`.
-- [x] `docs/HANDY_AUDIT.md`: upstream seams with `path:line` references.
-- [x] `docs/DECISIONS.md` and `docs/BENCHMARKS.md` (published data clearly labelled; empty target-HW tables).
-- [x] Portable checks: `cargo test --workspace` passes (6 tests in slopflow-core), and `cargo clippy --workspace --all-targets -- -D warnings` and `cargo fmt --all --check` are clean. These ran on Linux and do not cover Windows.
+- [x] `crates/slopflow-win` skeleton, `src-tauri/src/slopflow/` glue skeleton (not wired here; wired on `slopflow/phase-1`).
+- [x] `AGENTS.md`, `CLAUDE.md`, `docs/HANDY_AUDIT.md`, `docs/DECISIONS.md`, `docs/BENCHMARKS.md`.
 
-Remaining (needs the Windows PC):
+Done on the Windows target PC:
 
-- [ ] **Native Windows MSVC build** of the rebranded app (`bun install`, `bun run tauri dev`, `bun run tauri build`). This has never been built since the rebrand. Verify all of the following:
-  - app data lands in `%LOCALAPPDATA%\SlopFlow` and settings in `%APPDATA%\SlopFlow\settings_store.json`;
-  - SlopFlow and an installed Handy can run side by side (separate single-instance, autostart, and NSIS entries);
-  - the installed exe name (Cargo package is still `handy`; set `mainBinaryName` or rename in WP P0-R if needed);
-  - the root `Cargo.toml` workspace (which excludes `src-tauri`) does not disturb `tauri build` bundling.
-- [ ] `cargo test --workspace` and `cd src-tauri; cargo test` on Windows.
-- [ ] P0-A: ASR benchmark harness and runs (CUDA vs Vulkan vs CPU; quiet/mumble/HFP). Fill in BENCHMARKS §2–§4.
-- [ ] P0-B: cleanup LLM benchmark (speculative decoding on/off). Fill in BENCHMARKS §5.
-- [ ] Lock model defaults (DECISIONS D-10) from the measured data.
-- [ ] P0-CI: replace fork-hostile upstream CI with a minimal Windows workflow (audit §12).
-- [ ] Merge to `main` once the native build is green.
+- [x] Native MSVC build: `bun install`, `cargo test --workspace`, `src-tauri` `cargo test`, `bun run tauri dev` (Parakeet Unified on Vulkan, RTX 4060), `bun run tauri build` (`slopflow.exe`, MSI, NSIS).
+- [x] P0-R: `mainBinaryName = slopflow`. P0-CI: minimal Windows workflow.
+- [x] P0-A: ASR harness (`scripts/bench/asr/run.ps1`) and full run: BENCHMARKS §2–§3 (latency/VRAM on Vulkan and CPU, accuracy on simulated Bluetooth audio).
+- [x] P0-B: cleanup-LLM harness (`scripts/bench/llm/run.ps1`) and full run: BENCHMARKS §5.
+- [x] Model defaults locked (DECISIONS D-10): Balanced = Parakeet Unified + S1-mini, Max Quality = Cohere 2.0 + Qwen3-4B-Instruct-2507, Gaming = Parakeet Unified on CPU.
 
-## Next actions (in order)
+Open (needs the device, tracked on `slopflow/phase-1`):
 
-1. Verify the native Windows build as listed above. Fix only real Windows issues; keep upstream files untouched except for one-line hooks.
-2. Run P0-A and P0-B (they can run in parallel), then P0-CI and P0-R.
-3. P1-0 (wiring), then fan out P1-A to P1-D in parallel worktrees.
+- [ ] CUDA ASR rows: blocked, no CUDA toolkit (`nvcc`); not needed, Vulkan is under 0.1 s per 10 s clip.
+- [ ] Real AirPods corpus (BENCHMARKS §3 column A, VAD sweep), §4 HFP handshake, §6 end to end.
 
 ## Ready-to-delegate work packages
 

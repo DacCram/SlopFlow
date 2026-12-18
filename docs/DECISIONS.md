@@ -101,7 +101,7 @@ toggles, Caps state never flips, UAC/lock recovery.
   below −60 dBFS. All PROVISIONAL until the quiet/mumble benchmark (BENCHMARKS §3) runs.
 - HFP cold-open latency (400–1500 ms) must be measured on the real AirPods (BENCHMARKS §4).
 
-## D-10 Model defaults — cleanup LLM DECIDED (measured); ASR PROVISIONAL until §2–§3
+## D-10 Model defaults — DECIDED (measured on the target PC; revisit with real AirPods audio)
 
 **Cleanup LLM (BENCHMARKS §5, measured 2026-12-18):** SlopFlow builds its own prompt (glossary,
 learned few-shots, caret context), so models are ranked on the "slopflow" prompt; the ranking puts
@@ -122,12 +122,22 @@ trap answers (chatbot replies pasted into the user's app) first, then false flip
 - **Speculative decoding off by default:** no gain at dictation length (−10 % to +86 % p50).
 - Qwen3-0.6B/1.7B are rejected as defaults (20 % trap answers).
 
-**ASR (provisional, from Handy's published data until BENCHMARKS §2–§3 are filled):**
+**ASR (BENCHMARKS §2–§3, measured 2026-12-18 on simulated Bluetooth audio):** ranked by dropouts
+(silently lost words) first, then silence hallucination, then WER on the HFP-like conditions.
 
-- Balanced: `parakeet-unified-en-0.6b`; challenger `cohere-transcribe-2.0-nano` (always `language="en"`).
-- Max Quality: `cohere-transcribe-2.0` vs `Qwen3-ASR-1.7B` Q8_0; `whisper-large-v3-turbo` as the
-  mumble-robustness challenger.
-- Gaming (CPU): `parakeet-tdt-0.6b-v2`.
+- **Balanced:** `parakeet-unified-en-0.6b` on Vulkan: best or tied WER on every simulated HFP
+  condition, no dropouts, no silence hallucination, 0.09 s per 10 s clip, 767 MB (+ S1-mini ≈ 1.7 GB).
+- **Max Quality:** `cohere-transcribe-2.0` on Vulkan: best clean (1.7) and 5 dB SNR (2.8) WER, no
+  dropouts or silence hallucination, 0.17 s per 10 s clip, 2.39 GB (+ Qwen3-4B ≈ 5.5 GB, inside the
+  6 GB cap). On HFP-like audio it only ties Parakeet Unified, so its gain on AirPods is unproven until
+  the real corpus is measured.
+- **Gaming (CPU):** `parakeet-unified-en-0.6b` on the 5700X: 0.73 s per 10 s clip, 1.1 GB RAM, and the
+  same file as Balanced (no extra download).
+- Rejected: `parakeet-tdt-0.6b-v2`/`-v3` (dropouts on 20–25 s blocks, v2 once returned nothing),
+  `Qwen3-ASR-1.7B` (text on 6/6 silence clips, 3.5 s per 10 s on CPU), `whisper-large-v3-turbo`
+  (a dropout, 3/6 silence hallucinations, 7.4 s on CPU). `cohere-transcribe-2.0-nano` stays the
+  challenger (fastest on CPU at 0.49 s, but 2/6 silence hallucinations); always `language="en"`.
+- CUDA ASR is not needed (Vulkan is under 0.1 s per 10 s clip) and stays unmeasured (no `nvcc`).
 
 ## D-11 Cleanup LLM runtime: supervised loopback `llama-server` — DECIDED design
 

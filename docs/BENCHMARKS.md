@@ -1,9 +1,10 @@
 # SlopFlow — Benchmarks
 
-**Status:** §5 (cleanup LLM) is measured on the target hardware. §2–§3 (ASR) are being measured by
-`scripts/bench/asr/run.ps1`; §4 (AirPods handshake) and the real-AirPods columns need recordings on
-the device. Section 1 is published data copied from Handy's catalog (clean FLEURS speech, Ryzen 4750U)
-and is **not** our measurement.
+**Status:** §2 (ASR latency/VRAM), §3 (ASR accuracy on simulated Bluetooth audio) and §5 (cleanup
+LLM) are measured on the target hardware. Still open: the real-AirPods columns and VAD sweep in §3,
+§4 (AirPods handshake) and §6 (end to end), which need the device and recordings. Section 1 is
+published data copied from Handy's catalog (clean FLEURS speech, Ryzen 4750U) and is **not** our
+measurement.
 
 Target: Windows 11 · Ryzen 7 5700X · 32 GB · RTX 4060 8 GB · AirPods Pro (HFP) · Blackwire 3220 (USB).
 
@@ -32,44 +33,115 @@ No published figures are recorded here for the cleanup LLM candidates. None of t
 
 ---
 
-## 2. ASR latency / VRAM on target hardware (TO MEASURE)
+## 2. ASR latency / VRAM on target hardware (MEASURED 2026-12-18, P0-A)
 
-Fill in one row per model and backend. Clip lengths: 3 s, 10 s, and 30 s. Run 20 repetitions after 2 warm-up runs. Record release-to-text p50/p95 for the 10 s clip. Read VRAM from `nvidia-smi --query-gpu=memory.used` as the resident delta with the model loaded and idle.
+Phase 0 release build (commit `c1354f2`), `transcribe-cpp` 0.6.0, NVIDIA driver 621.47, catalogue
+Q8_0 GGUFs (SHA-256 verified). Method: portable copy of the app, `--transcribe-file ... --repeat N
+--json`; 20 timed runs after 2 warm-ups (4 timed for the heavy models on CPU). p50/p95 = transcribe
+call wall time in **seconds**, excluding model load. VRAM = median system-wide `nvidia-smi
+memory.used` while the 10 s clip is transcribed, minus the pre-launch baseline. RAM = peak RSS of the
+process tree. The harness waited for the machine to be idle before every timed row. Raw data:
+`docs/bench-results/asr-latency.json`.
 
-| Model                                        | Backend (CUDA/Vulkan/CPU) | Load s | 3 s p50 | 10 s p50 | 10 s p95 | 30 s p50 | Resident VRAM MB | RAM MB | Notes  |
-| -------------------------------------------- | ------------------------- | ------ | ------- | -------- | -------- | -------- | ---------------- | ------ | ------ |
-| parakeet-unified-en-0.6b                     | Vulkan                    |        |         |          |          |          |                  |        |        |
-| parakeet-unified-en-0.6b                     | CUDA                      |        |         |          |          |          |                  |        |        |
-| cohere-transcribe-2.0-nano (`language="en"`) | Vulkan                    |        |         |          |          |          |                  |        |        |
-| cohere-transcribe-2.0                        | Vulkan                    |        |         |          |          |          |                  |        |        |
-| Qwen3-ASR-1.7B Q8_0                          | Vulkan                    |        |         |          |          |          |                  |        |        |
-| whisper-large-v3-turbo                       | Vulkan                    |        |         |          |          |          |                  |        |        |
-| parakeet-tdt-0.6b-v2                         | CPU (5700X)               |        |         |          |          |          |                  |        | Gaming |
-| parakeet-tdt-0.6b-v3                         | CPU (5700X)               |        |         |          |          |          |                  |        | Gaming |
+| Model                      | Backend     | Load s | 3 s p50 | 10 s p50 | 10 s p95 | 30 s p50 | Resident VRAM MB | RAM MB | Notes                     |
+| -------------------------- | ----------- | ------ | ------- | -------- | -------- | -------- | ---------------- | ------ | ------------------------- |
+| parakeet-unified-en-0.6b   | Vulkan      | 1.39   | 0.05    | 0.09     | 0.15     | 0.18     | 767              | 371    | n=20 timed; bound=Vulkan0 |
+| parakeet-unified-en-0.6b   | CPU (5700X) | 0.34   | 0.23    | 0.73     | 0.76     | 2.24     | n/a (CPU)        | 1120   | n=20 timed; bound=CPU     |
+| cohere-transcribe-2.0-nano | Vulkan      | 1.05   | 0.04    | 0.09     | 0.10     | 0.26     | 612              | 189    | n=20 timed; bound=Vulkan0 |
+| cohere-transcribe-2.0-nano | CPU (5700X) | 0.08   | 0.16    | 0.49     | 0.52     | 1.55     | n/a (CPU)        | 632    | n=20 timed; bound=CPU     |
+| cohere-transcribe-2.0      | Vulkan      | 2.37   | 0.08    | 0.17     | 0.18     | 0.47     | 2387             | 214    | n=20 timed; bound=Vulkan0 |
+| cohere-transcribe-2.0      | CPU (5700X) | 0.21   | 0.54    | 1.86     | 1.89     | 5.87     | n/a (CPU)        | 2384   | n=4 timed; bound=CPU      |
+| Qwen3-ASR-1.7B             | Vulkan      | 2.23   | 0.11    | 0.35     | 0.36     | 1.07     | 2528             | 230    | n=20 timed; bound=Vulkan0 |
+| Qwen3-ASR-1.7B             | CPU (5700X) | 0.28   | 1.13    | 3.49     | 3.61     | 10.62    | n/a (CPU)        | 2574   | n=4 timed; bound=CPU      |
+| whisper-large-v3-turbo     | Vulkan      | 1.02   | 0.18    | 0.26     | 0.39     | 0.53     | 1050             | 190    | n=20 timed; bound=Vulkan0 |
+| whisper-large-v3-turbo     | CPU (5700X) | 0.12   | 6.89    | 7.35     | 7.45     | 14.55    | n/a (CPU)        | 1002   | n=4 timed; bound=CPU      |
+| parakeet-tdt-0.6b-v2       | Vulkan      | 0.86   | 0.06    | 0.09     | 0.09     | 0.14     | 753              | 148    | n=20 timed; bound=Vulkan0 |
+| parakeet-tdt-0.6b-v2       | CPU (5700X) | 0.24   | 0.21    | 0.64     | 0.70     | 1.87     | n/a (CPU)        | 1119   | n=20 timed; bound=CPU     |
+| parakeet-tdt-0.6b-v3       | Vulkan      | 0.97   | 0.07    | 0.09     | 0.09     | 0.24     | 382              | 185    | n=20 timed; bound=Vulkan0 |
+| parakeet-tdt-0.6b-v3       | CPU (5700X) | 0.26   | 0.23    | 0.60     | 0.63     | 1.84     | n/a (CPU)        | 1163   | n=20 timed; bound=CPU     |
 
-Notes: upstream `transcribe-cpp` ships the Vulkan backend on Windows x64. A CUDA build needs the
-`transcribe-cpp` CUDA feature/CMake flag (verify the feature name in crate 0.6.0) plus CUDA 12.x.
+- **Vulkan on the RTX 4060 is fast enough for every model:** a 10 s clip takes 0.09 s (Parakeet,
+  Cohere nano) to 0.35 s (Qwen3-ASR). Release-to-text is dominated by everything around the model.
+- **CPU (Gaming):** Parakeet Unified 0.73 s per 10 s clip, Parakeet TDT 0.60–0.64 s, Cohere nano
+  0.49 s. Cohere 2.0 (1.86 s), Qwen3-ASR (3.49 s) and Whisper turbo (7.35 s) are too slow on CPU.
+- **CUDA rows: blocked** (no CUDA toolkit / `nvcc`; the app is built with Vulkan only). Not needed:
+  Vulkan already transcribes 10 s in under 0.1 s.
+- The Parakeet Unified Vulkan row may have overlapped a short crate test run (its 1.39 s load is the
+  highest of the small models); its transcription times are in line with the others.
 
-## 3. Quiet / mumbled / HFP accuracy (TO MEASURE)
+## 3. Quiet / mumbled / HFP accuracy (MEASURED 2026-12-18 on simulated audio, P0-A)
 
-Corpus (build locally):
+Corpus (built by `scripts/bench/asr/build_corpus.py`, seed 20260101):
 
-- **A. Real**: 50 or more of your own AirPods Pro dictations, recorded through SlopFlow with raw audio retention on. Hand-verify the transcripts. Include quiet, mumbled, and trailing-off speech plus the dictionary terms (Slopcards, Slopnotes, SlopView, OpenView, Henley, PwC, AC113, AC116, LW1LBS).
-- **B. Simulated**: clean English speech degraded into 5 versions: 16 kHz mSBC-like at 7.5 kHz bandwidth, 8 kHz CVSD-like at 300–3400 Hz, quiet speech at −35 dBFS, mumble (a high-frequency tilt of about −6 dB/oct above 2 kHz plus a 0.85× level), and 1–3 % packet loss in 7.5 ms frames.
+- **A. Real AirPods Pro dictations: still needed.** Record 50 or more through SlopFlow with raw audio
+  retention on, hand-verify the transcripts, and include quiet, mumbled and trailing-off speech plus
+  the dictionary terms (Slopcards, Slopnotes, SlopView, OpenView, Henley, PwC, AC113, AC116, LW1LBS).
+- **B. Simulated (measured below):** LibriSpeech test-clean (100 utterances clean, the first 50 under
+  each degradation) degraded into 16 kHz mSBC-like (7.5 kHz band), 8 kHz CVSD-like (300–3400 Hz), quiet
+  speech at −35 dBFS, mumble (−6 dB/oct tilt above 2 kHz, 0.85× level), 1–3 % packet loss in 7.5 ms
+  frames and 5 dB SNR; utterances are joined into ≤ 28 s blocks. Entity clips are **synthetic**
+  (Windows SAPI voices). Six silence/static clips (digital silence, −60 dBFS hiss, Bluetooth-like
+  crackle): any text output counts as a hallucination.
 
-Metrics: WER, entity recall (dictionary terms), and hallucination on silence-only clips (any text output counts as a failure).
+Metrics: corpus-level WER % after lowercasing and punctuation stripping; entity recall; silence
+hallucination; **dropouts** = blocks where the model returned under 75 % of the reference words.
+Vulkan, one pass, raw model on degraded audio (no SlopFlow conditioning). Raw data and every
+hypothesis: `docs/bench-results/asr-accuracy.json`.
 
-| Model                      | Conditioning | Extra denoise | Real AirPods WER | mSBC WER | CVSD WER | Quiet WER | Mumble WER | Entity recall | Silence halluc. |
-| -------------------------- | ------------ | ------------- | ---------------- | -------- | -------- | --------- | ---------- | ------------- | --------------- |
-| parakeet-unified-en-0.6b   | off          | off           |                  |          |          |           |            |               |                 |
-| parakeet-unified-en-0.6b   | on           | off           |                  |          |          |           |            |               |                 |
-| parakeet-unified-en-0.6b   | on           | on            |                  |          |          |           |            |               |                 |
-| cohere-transcribe-2.0-nano | on           | off           |                  |          |          |           |            |               |                 |
-| cohere-transcribe-2.0      | on           | off           |                  |          |          |           |            |               |                 |
-| Qwen3-ASR-1.7B Q8_0        | on           | off           |                  |          |          |           |            |               |                 |
-| whisper-large-v3-turbo     | on           | off           |                  |          |          |           |            |               |                 |
+| Model                      | mSBC WER | CVSD WER | Quiet WER | Mumble WER | Entity recall (synthetic) | Silence halluc. | Dropouts        |
+| -------------------------- | -------- | -------- | --------- | ---------- | ------------------------- | --------------- | --------------- |
+| parakeet-unified-en-0.6b   | 1.9      | 2.0      | 1.9       | 1.6        | 60% all / 61% clean       | 0/6 (0%)        | 0/169           |
+| cohere-transcribe-2.0-nano | 2.5      | 2.6      | 2.6       | 2.6        | 65% all / 65% clean       | 2/6 (33%)       | 0/169           |
+| cohere-transcribe-2.0      | 2.0      | 2.5      | 2.0       | 2.0        | 61% all / 61% clean       | 0/6 (0%)        | 0/169           |
+| Qwen3-ASR-1.7B             | 2.6      | 2.6      | 2.5       | 2.6        | 62% all / 65% clean       | 6/6 (100%)      | 0/169           |
+| whisper-large-v3-turbo     | 2.6      | 2.2      | 3.6       | 3.6        | 66% all / 66% clean       | 3/6 (50%)       | 1/169           |
+| parakeet-tdt-0.6b-v2       | 6.5      | 2.2      | 1.9       | 2.0        | 61% all / 61% clean       | 0/6 (0%)        | 2/169 (1 empty) |
+| parakeet-tdt-0.6b-v3       | 3.3      | 3.1      | 3.3       | 2.3        | 64% all / 65% clean       | 0/6 (0%)        | 1/169           |
 
-VAD sweep on corpus A. Measure clipped trailing words and false triggers on static.
+Supplementary WER (%):
+
+| Model                      | clean WER (100) | clean WER (first 50) | packet-loss WER | low-SNR 5 dB WER | entity clean WER (synthetic) | entity mSBC WER | entity CVSD WER | entity quiet WER | entity mumble WER |
+| -------------------------- | --------------- | -------------------- | --------------- | ---------------- | ---------------------------- | --------------- | --------------- | ---------------- | ----------------- |
+| parakeet-unified-en-0.6b   | 2.1             | 1.9                  | 1.9             | 3.1              | 13.5                         | 13.5            | 13.9            | 13.5             | 13.5              |
+| cohere-transcribe-2.0-nano | 2.8             | 2.6                  | 2.6             | 3.7              | 12.2                         | 12.2            | 12.2            | 12.7             | 12.2              |
+| cohere-transcribe-2.0      | 1.7             | 1.7                  | 1.7             | 2.8              | 13.5                         | 13.5            | 13.7            | 13.5             | 13.5              |
+| Qwen3-ASR-1.7B             | 2.6             | 2.6                  | 2.6             | 4.5              | 12.2                         | 11.8            | 12.7            | 13.1             | 12.2              |
+| whisper-large-v3-turbo     | 3.2             | 3.4                  | 5.6             | 4.7              | 11.4                         | 11.4            | 11.6            | 11.4             | 11.4              |
+| parakeet-tdt-0.6b-v2       | 9.5             | 4.5                  | 3.1             | 4.2              | 13.5                         | 13.1            | 13.9            | 13.9             | 13.9              |
+| parakeet-tdt-0.6b-v3       | 7.0             | 3.3                  | 3.9             | 4.8              | 12.2                         | 11.6            | 12.2            | 12.0             | 12.7              |
+
+Entity recall per term (clean synthetic audio; hits/occurrences):
+
+| Model                      | Slopcards | Slopnotes | SlopView | OpenView | Henley | PwC   | AC113 | AC116 | LW1LBS | overall (clean) | overall (all conditions) |
+| -------------------------- | --------- | --------- | -------- | -------- | ------ | ----- | ----- | ----- | ------ | --------------- | ------------------------ |
+| parakeet-unified-en-0.6b   | 0/10      | 0/8       | 0/8      | 4/8      | 12/12  | 10/10 | 8/8   | 7/8   | 8/8    | 61%             | 60%                      |
+| cohere-transcribe-2.0-nano | 0/10      | 0/8       | 0/8      | 6/8      | 12/12  | 10/10 | 8/8   | 8/8   | 8/8    | 65%             | 65%                      |
+| cohere-transcribe-2.0      | 0/10      | 0/8       | 0/8      | 3/8      | 12/12  | 10/10 | 8/8   | 8/8   | 8/8    | 61%             | 61%                      |
+| Qwen3-ASR-1.7B             | 0/10      | 0/8       | 2/8      | 4/8      | 12/12  | 10/10 | 8/8   | 8/8   | 8/8    | 65%             | 62%                      |
+| whisper-large-v3-turbo     | 0/10      | 0/8       | 2/8      | 5/8      | 12/12  | 10/10 | 8/8   | 8/8   | 8/8    | 66%             | 66%                      |
+| parakeet-tdt-0.6b-v2       | 0/10      | 0/8       | 0/8      | 3/8      | 12/12  | 10/10 | 8/8   | 8/8   | 8/8    | 61%             | 61%                      |
+| parakeet-tdt-0.6b-v3       | 0/10      | 0/8       | 1/8      | 6/8      | 12/12  | 10/10 | 7/8   | 8/8   | 8/8    | 65%             | 64%                      |
+
+Findings:
+
+- **HFP-like audio:** Parakeet Unified is best or tied on every simulated Bluetooth condition (mSBC
+  1.9, CVSD 2.0, quiet 1.9, mumble 1.6). Cohere 2.0 is best on clean (1.7) and 5 dB SNR (2.8) speech.
+  Differences under ~0.5 points are a handful of words on this corpus.
+- **Dropouts are the worst failure for dictation** (words lost without any sign). Parakeet TDT v2
+  returned **nothing** for one 21 s block and half of a 25 s block; TDT v3 lost 30 % of a 23 s block;
+  Whisper turbo lost 28 % of a packet-loss block. Parakeet Unified, both Cohere models and Qwen3-ASR
+  had none in 169 blocks. This is why TDT v2/v3 look much worse on the 100-utterance clean set.
+- **Silence hallucination:** Qwen3-ASR wrote text on all 6 silence clips, Whisper turbo on 3, Cohere
+  nano on 2. The Parakeet models and Cohere 2.0 stayed silent. (SlopFlow's VAD gate drops silent takes
+  before ASR, but static during a hold still reaches the model.)
+- **Dictionary terms:** no model spells Slopcards or Slopnotes, and SlopView at most 2/8, so the
+  personal dictionary and the cleanup glossary are required (they are on by default).
+
+Still pending: the **real AirPods** column, conditioning on/off and extra denoise (SlopFlow's
+conditioning runs in the live capture path, which `--transcribe-file` bypasses), and the VAD sweep
+below. All need the real-recordings corpus (A).
+
+VAD sweep on corpus A (pending). Measure clipped trailing words and false triggers on static.
 
 | threshold | pre-pad ms | hangover ms | clipped-word rate | false triggers | Notes   |
 | --------- | ---------- | ----------- | ----------------- | -------------- | ------- |
@@ -130,16 +202,28 @@ Findings:
 - No model reaches 0 % traps under every prompt, so the production validator's chatbot-reply check
   stays mandatory (D-12).
 
-## 6. End-to-end modes (TO MEASURE): the definition-of-done table
+## 6. End-to-end modes (TO MEASURE on the device): the definition-of-done table
 
 Measure a 10 s dictation from key release to paste.
 
-| Mode         | ASR               | Cleanup        | Resident VRAM MB (target) | Release-to-paste p50/p95 ms (target) | Measured VRAM | Measured p50/p95 | Mumble WER | Edits/100 words |
-| ------------ | ----------------- | -------------- | ------------------------- | ------------------------------------ | ------------- | ---------------- | ---------- | --------------- |
-| Balanced     | TBD (§2/§3)       | compact LLM    | ≤ 3000 (cap 3500)         | ≤ 500 raw / ≤ 850 cleaned            |               |                  |            |                 |
-| Max Quality  | TBD               | 3–4B formatter | 4500–6000                 | ≤ 1500                               |               |                  |            |                 |
-| Gaming (CPU) | parakeet on 5700X | deterministic  | ~0                        | measure                              |               |                  |            |                 |
+| Mode         | ASR                               | Cleanup                       | Resident VRAM MB (target) | Release-to-paste p50/p95 ms (target) | Measured VRAM | Measured p50/p95 | Mumble WER | Edits/100 words |
+| ------------ | --------------------------------- | ----------------------------- | ------------------------- | ------------------------------------ | ------------- | ---------------- | ---------- | --------------- |
+| Balanced     | parakeet-unified-en-0.6b (Vulkan) | S1-mini Q4_K_M                | ≤ 3000 (est. 1717)        | ≤ 500 raw / ≤ 850 cleaned            |               |                  |            |                 |
+| Max Quality  | cohere-transcribe-2.0 (Vulkan)    | Qwen3-4B-Instruct-2507 Q4_K_M | 4500–6000 (est. 5527)     | ≤ 1500                               |               |                  |            |                 |
+| Gaming (CPU) | parakeet-unified-en-0.6b on 5700X | deterministic                 | ~0                        | measure (ASR alone 0.73 s / 10 s)    |               |                  |            |                 |
+
+Estimates are the §2 and §5 resident VRAM of the two models added together.
 
 ## How to reproduce
 
-The bench harness (`scripts/bench/`) is not written yet; it is work packages P0-A and P0-B in `docs/PROGRESS.md`. Record each run's commit SHA, driver version, `transcribe-cpp` version, and backend here.
+Run from a terminal outside the Claude app's MSIX sandbox (see `docs/PROGRESS.md`, Environment).
+
+```powershell
+# §2–§3 ASR (models, corpus and a portable app copy under C:\dev\slopflow-bench\asr)
+.\scripts\bench\asr\run.ps1 -Binary C:\dev\SlopFlow\src-tauri\target\release\slopflow.exe
+# §5 cleanup LLM (llama.cpp builds and GGUFs under C:\dev\slopflow-bench\llm)
+powershell -File scripts\bench\llm\run.ps1
+```
+
+Each results file records the commit, driver, `transcribe-cpp`/llama.cpp version and backend. See
+`scripts/bench/asr/README.md` and `scripts/bench/llm/README.md` for parameters.
