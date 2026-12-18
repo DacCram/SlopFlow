@@ -202,6 +202,28 @@ Findings:
 - No model reaches 0 % traps under every prompt, so the production validator's chatbot-reply check
   stays mandatory (D-12).
 
+### 5b. The app's cleanup path, validator included (MEASURED 2026-12-18)
+
+`cargo run --release -p slopflow-core --example cleanup_probe` runs each corpus item through what
+the app does for Polished cleanup: spoken commands, the seeded dictionary, the runtime prompt
+(D-19), the model, the production validator and the deterministic fallback.
+`scripts/bench/llm/score_app_path.py` scores the **pasted** text with the §5 metrics. Same 147-item
+synthetic corpus, CUDA build, `machine busy` (a native build was compiling), so latencies are upper
+bounds. Raw results: `docs/bench-results/llm-app-path-*.jsonl`.
+
+| Model                      | LLM text pasted | Trap answers pasted | Hallucination | False flips | Content edits/100 words | Exact match | p50 / p95 ms |
+| -------------------------- | --------------- | ------------------- | ------------- | ----------- | ----------------------- | ----------- | ------------ |
+| S1-mini Q4_K_M (Balanced)  | 147/147         | 0 %                 | 0 %           | 0 %         | 5.7                     | 53.1 %      | 43 / 113     |
+| Qwen3-4B-2507 Q4_K_M (Max) | 143/147         | 0 %                 | 0 %           | 0 %         | 7.7                     | 64.6 %      | 140 / 379    |
+
+- Before the validator fix (same day), S1-mini's text was pasted for only 124/147 items: the
+  validator rejected resolved self-corrections ("Tuesday, no wait, Wednesday"), spoken numbers
+  ("the sixth", "twelve hundred", "two point four million") and spoken email addresses/URLs, and
+  pasted the plainer deterministic text instead (13.2 content edits/100 words).
+- Qwen3-4B's four fallbacks were all real catches: two obeyed trap instructions, one phone number
+  with a wrong digit, and one 1.2 s timeout on a long paragraph.
+- Model load: S1-mini 0.9 s warm (14 s on a cold disk cache), Qwen3-4B 11 s cold.
+
 ## 6. End-to-end modes (TO MEASURE on the device): the definition-of-done table
 
 Measure a 10 s dictation from key release to paste.

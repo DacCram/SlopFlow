@@ -139,7 +139,7 @@ fn numeric_atoms(text: &str, with_runs: bool) -> HashSet<String> {
             }
             for a in s..e {
                 let mut acc = String::new();
-                for atom in seq[a..e.min(a + 8)].iter().flatten() {
+                for atom in seq[a..e.min(a + 12)].iter().flatten() {
                     acc.push_str(atom);
                     out.insert(acc.clone());
                 }
@@ -150,8 +150,170 @@ fn numeric_atoms(text: &str, with_runs: bool) -> HashSet<String> {
     out
 }
 
+const ORDINALS: &[(&str, &str)] = &[
+    ("first", "one"),
+    ("second", "two"),
+    ("third", "three"),
+    ("fourth", "four"),
+    ("fifth", "five"),
+    ("sixth", "six"),
+    ("seventh", "seven"),
+    ("eighth", "eight"),
+    ("ninth", "nine"),
+    ("tenth", "ten"),
+    ("eleventh", "eleven"),
+    ("twelfth", "twelve"),
+    ("thirteenth", "thirteen"),
+    ("fourteenth", "fourteen"),
+    ("fifteenth", "fifteen"),
+    ("sixteenth", "sixteen"),
+    ("seventeenth", "seventeen"),
+    ("eighteenth", "eighteen"),
+    ("nineteenth", "nineteen"),
+    ("twentieth", "twenty"),
+    ("thirtieth", "thirty"),
+];
+
+const DIGIT_WORDS: [&str; 10] = [
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+];
+
+fn ordinal_as_cardinal(w: &str) -> Option<&'static str> {
+    ORDINALS.iter().find(|(o, _)| *o == w).map(|(_, c)| *c)
+}
+
+fn is_digits(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(|c| c.is_ascii_digit())
+}
+
+fn is_number_like(w: &str) -> bool {
+    number_word_value(w).is_some() || ordinal_as_cardinal(w).is_some() || is_digits(w)
+}
+
+/// `text` rewritten so numbers spoken in words read the way an editor writes them: ordinals
+/// ("the sixth" -> six), digit strings ("oh seven double oh" -> zero seven zero zero), "twelve
+/// hundred", "a hundred and twenty", "two point four million". Only used to widen what the raw
+/// text supports, never on the candidate.
+fn spoken_numbers_normalized(text: &str) -> String {
+    let cores: Vec<String> = tokens(text).iter().map(|t| core(t)).collect();
+    let mut w: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < cores.len() {
+        let c = cores[i].as_str();
+        if let Some(card) = ordinal_as_cardinal(c) {
+            w.push(card.into());
+            i += 1;
+            continue;
+        }
+        if (c == "double" || c == "triple") && i + 1 < cores.len() {
+            let next = cores[i + 1].as_str();
+            let digit = if next == "oh" || next == "o" {
+                Some("zero")
+            } else {
+                DIGIT_WORDS.iter().find(|d| **d == next).copied()
+            };
+            if let Some(d) = digit {
+                for _ in 0..if c == "double" { 2 } else { 3 } {
+                    w.push(d.into());
+                }
+                i += 2;
+                continue;
+            }
+        }
+        w.push(cores[i].clone());
+        i += 1;
+    }
+    for k in 0..w.len() {
+        if (w[k] == "oh" || w[k] == "o")
+            && ((k > 0 && is_number_like(&w[k - 1]))
+                || w.get(k + 1).is_some_and(|n| is_number_like(n)))
+        {
+            w[k] = "zero".into();
+        }
+    }
+
+    let num_at = |k: usize| -> Option<(u64, usize)> {
+        let t = w.get(k)?;
+        if is_digits(t) {
+            return t.parse::<u64>().ok().map(|v| (v, 1));
+        }
+        parse_number_run(&w[k..])
+    };
+    let mut out: Vec<String> = Vec::new();
+    let mut k = 0;
+    while k < w.len() {
+        if let Some((v, used)) = num_at(k) {
+            let mut j = k + used;
+            let mut val = v;
+            let mut composite = false;
+            if (10..=99).contains(&val) && w.get(j).is_some_and(|x| x == "hundred") {
+                val *= 100;
+                j += 1;
+                composite = true;
+                if let Some((r, u)) = num_at(j).filter(|(r, _)| *r < 100 && !is_digits(&w[j])) {
+                    val += r;
+                    j += u;
+                }
+            }
+            if val >= 100 && val % 100 == 0 && w.get(j).is_some_and(|x| x == "and") {
+                if let Some((r, u)) = num_at(j + 1).filter(|(r, _)| (1..100).contains(r)) {
+                    val += r;
+                    j += 1 + u;
+                    composite = true;
+                }
+            }
+            let mut frac = String::new();
+            if w.get(j).is_some_and(|x| x == "point") {
+                let mut m = j + 1;
+                while m < w.len() && frac.len() < 6 {
+                    if let Some(d) = DIGIT_WORDS.iter().position(|d| *d == w[m]) {
+                        frac.push_str(&d.to_string());
+                    } else if is_digits(&w[m]) {
+                        frac.push_str(&w[m]);
+                    } else {
+                        break;
+                    }
+                    m += 1;
+                }
+                if !frac.is_empty() {
+                    frac.truncate(6);
+                    j = m;
+                    composite = true;
+                }
+            }
+            let scale: Option<u128> = match w.get(j).map(String::as_str) {
+                Some("thousand") => Some(1_000),
+                Some("million") => Some(1_000_000),
+                Some("billion") => Some(1_000_000_000),
+                _ => None,
+            };
+            if composite || scale.is_some() {
+                if frac.is_empty() {
+                    out.push(val.to_string());
+                } else {
+                    out.push(format!("{val}.{frac}"));
+                }
+                if let Some(sc) = scale {
+                    // the scale word breaks the digit run; then the full value
+                    out.push(w[j].clone());
+                    let f: u128 = frac.parse().unwrap_or(0);
+                    let total = val as u128 * sc + f * sc / 10u128.pow(frac.len() as u32);
+                    out.push(total.to_string());
+                    j += 1;
+                }
+                k = j;
+                continue;
+            }
+        }
+        out.push(w[k].clone());
+        k += 1;
+    }
+    out.join(" ")
+}
+
 fn invented_numbers(raw: &str, cand: &str) -> Vec<String> {
-    let raw_set = numeric_atoms(raw, true);
+    let mut raw_set = numeric_atoms(raw, true);
+    raw_set.extend(numeric_atoms(&spoken_numbers_normalized(raw), true));
     let mut raw_plain: HashSet<String> = raw_set.clone();
     raw_plain.extend(
         raw_set
@@ -397,23 +559,136 @@ const NEGATIONS: &[&str] = &[
     "wasnt", "werent", "havent", "hasnt", "hadnt", "aint", "mustnt", "neednt", "shant",
 ];
 
-fn negation_count(text: &str, drop_self_correction: bool) -> usize {
-    let cores: Vec<String> = tokens(text).iter().map(|t| strip_apos(&core(t))).collect();
-    let mut n = 0;
+const CORRECTION_MARKERS: &[&[&str]] = &[
+    &["no", "wait", "i", "mean"],
+    &["no", "sorry", "i", "mean"],
+    &["actually", "make", "that"],
+    &["no", "make", "that"],
+    &["no", "actually"],
+    &["actually", "no"],
+    &["no", "wait"],
+    &["wait", "no"],
+    &["no", "sorry"],
+    &["sorry", "no"],
+    &["i", "mean"],
+    &["or", "rather"],
+];
+
+/// Words skipped when comparing what follows a bare "no" with what preceded it.
+const CORRECTION_SKIP: &[&str] = &["the", "a", "an", "to", "at", "on", "in", "for", "of"];
+
+/// Self-correction markers as `(start, len)` spans over apostrophe-free lower-case words:
+/// explicit phrases ("no wait", "I mean", "actually make that") and a bare "no" between two
+/// values of the same kind ("45 dollars no 55 dollars", "the fifth no the sixth").
+fn correction_markers(cores: &[String]) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
     let mut i = 0;
     while i < cores.len() {
-        if drop_self_correction
-            && i + 1 < cores.len()
-            && ((cores[i] == "no" && cores[i + 1] == "wait")
-                || (cores[i] == "wait" && cores[i + 1] == "no"))
+        if let Some(m) = CORRECTION_MARKERS
+            .iter()
+            .find(|m| m.iter().zip(&cores[i..]).filter(|(a, b)| *a == *b).count() == m.len())
         {
-            i += 2;
+            out.push((i, m.len()));
+            i += m.len();
             continue;
         }
-        if NEGATIONS.contains(&cores[i].as_str()) {
-            n += 1;
+        if cores[i] == "no" && i > 0 {
+            let window = &cores[i.saturating_sub(3)..i];
+            let next = cores[i + 1..]
+                .iter()
+                .find(|c| !CORRECTION_SKIP.contains(&c.as_str()));
+            if let Some(next) = next.filter(|n| *n != "no") {
+                let same_kind = (is_number_like(next) && window.iter().any(|w| is_number_like(w)))
+                    || window.iter().any(|w| w == next);
+                if same_kind {
+                    out.push((i, 1));
+                }
+            }
         }
         i += 1;
+    }
+    out
+}
+
+fn negation_count(text: &str, drop_self_correction: bool) -> usize {
+    let cores: Vec<String> = tokens(text).iter().map(|t| strip_apos(&core(t))).collect();
+    let mut marker = vec![false; cores.len()];
+    if drop_self_correction {
+        for (s, len) in correction_markers(&cores) {
+            marker[s..s + len].iter_mut().for_each(|m| *m = true);
+        }
+    }
+    cores
+        .iter()
+        .zip(&marker)
+        .filter(|(c, m)| !**m && NEGATIONS.contains(&c.as_str()))
+        .count()
+}
+
+/// Words a faithful cleanup may remove from `text` without dropping content: each
+/// self-correction's marker plus the words its repair replaces (found by matching the repair's
+/// first word, or its number, against the words before the marker), and spoken symbols that
+/// collapse into their neighbours ("john dot smith at example dot com", "h t t p s",
+/// "open paren a close paren").
+fn removable_words(text: &str) -> usize {
+    let toks = tokens(text);
+    let cores: Vec<String> = toks.iter().map(|t| strip_apos(&core(t))).collect();
+    let mut n = 0;
+    let mut clause_start = 0;
+    for (s, len) in correction_markers(&cores) {
+        let sentence_start = (0..s)
+            .rev()
+            .find(|&k| ends_sentence(toks[k]))
+            .map_or(0, |k| k + 1);
+        let start = sentence_start.max(clause_start);
+        let reparandum = match cores.get(s + len) {
+            Some(first) => (start..s)
+                .rev()
+                .find(|&k| cores[k] == *first)
+                .or_else(|| {
+                    is_number_like(first)
+                        .then(|| (start..s).rev().find(|&k| is_number_like(&cores[k])))
+                        .flatten()
+                })
+                .map_or(1.min(s - start), |k| s - k),
+            None => 0,
+        };
+        n += len + reparandum.min(8);
+        clause_start = s + len;
+    }
+    // "oh seven seven double oh nine" is one number once spoken digits are normalized
+    n += collapsed_word_count(text)
+        .saturating_sub(collapsed_word_count(&spoken_numbers_normalized(text)));
+    let has_dot = cores.iter().any(|c| c == "dot");
+    let single_letter = |c: &str| c.chars().count() == 1 && c.chars().all(char::is_alphabetic);
+    let mut k = 0;
+    while k < cores.len() {
+        let c = cores[k].as_str();
+        if matches!(
+            c,
+            "dot" | "slash" | "backslash" | "colon" | "dash" | "hyphen" | "underscore"
+        ) || (c == "at" && has_dot)
+        {
+            n += 2;
+        } else if matches!(c, "open" | "close")
+            && cores.get(k + 1).is_some_and(|x| {
+                matches!(x.as_str(), "paren" | "parenthesis" | "bracket" | "quote")
+            })
+        {
+            n += 2;
+            k += 1;
+        } else if single_letter(c) {
+            let mut e = k;
+            while e < cores.len() && single_letter(&cores[e]) {
+                e += 1;
+            }
+            if e - k >= 2 {
+                n += e - k - 1;
+                k = e;
+                continue;
+            }
+        }
+        k += 1;
     }
     n
 }
@@ -659,8 +934,17 @@ pub fn validate(
         }
     }
     if rw > 0 {
-        let diff = rw.abs_diff(cw);
-        let drift_pct = diff * 100 / rw;
+        // Shorter is measured against the length left after self-corrections and spoken
+        // symbols are resolved; longer against the raw length.
+        let rw_min = rw.saturating_sub(removable_words(raw)).max(1);
+        let (diff, base) = if cw > rw {
+            (cw - rw, rw)
+        } else if cw < rw_min {
+            (rw_min - cw, rw_min)
+        } else {
+            (0, rw)
+        };
+        let drift_pct = diff * 100 / base;
         if drift_pct as u32 > max_length_drift_pct && diff >= 2 {
             out.push(ValidationFailure::LengthDrift {
                 ratio_pct: (cw * 100 / rw) as u32,
@@ -837,6 +1121,119 @@ mod tests {
             40,
         );
         assert!(!f.iter().any(|x| matches!(x, FlippedNegation { .. })));
+    }
+
+    /// Faithful cleanups from the cleanup-LLM corpus (deterministic text -> reference) that the
+    /// validator used to reject.
+    #[test]
+    fn accepts_resolved_corrections_numbers_and_spoken_symbols() {
+        for (raw, cand) in [
+            (
+                "Lets meet on tuesday no wait I mean wednesday.",
+                "Let's meet on Wednesday.",
+            ),
+            ("Send it to john no sorry to james.", "Send it to James."),
+            ("The total is 45 dollars no 55 dollars.", "The total is $55."),
+            (
+                "We leave at three pm actually make that four pm.",
+                "We leave at 4 pm.",
+            ),
+            (
+                "I need the red one I mean the blue one.",
+                "I need the blue one.",
+            ),
+            (
+                "Its due on the fifth no the sixth of march.",
+                "It's due on March 6.",
+            ),
+            (
+                "Tell her that I will be late no actually tell her ill be on time.",
+                "Tell her I'll be on time.",
+            ),
+            (
+                "The options are open paren a close paren fast and open paren b close paren cheap.",
+                "The options are (a) fast and (b) cheap.",
+            ),
+            (
+                "The invoice is for twelve hundred dollars.",
+                "The invoice is for $1,200.",
+            ),
+            (
+                "My number is oh seven seven double oh nine one two three.",
+                "My number is 07700 9123.",
+            ),
+            ("It is about two point 5%.", "It is about 2.5 percent."),
+            (
+                "The deadline is the twenty first of june.",
+                "The deadline is June 21.",
+            ),
+            (
+                "The budget is two point four million pounds.",
+                "The budget is \u{a3}2.4 million.",
+            ),
+            (
+                "The room holds 100 and twenty people.",
+                "The room holds 120 people.",
+            ),
+            (
+                "Send it to john dot smith at example dot com.",
+                "Send it to john.smith@example.com.",
+            ),
+            (
+                "The link is h t t p s colon slash example dot com slash docs.",
+                "The link is https://example.com/docs.",
+            ),
+            ("Go to www dot example dot org.", "Go to www.example.org."),
+            (
+                "Please book a flight to manchester on the fourth of may returning on the ninth.",
+                "Please book a flight to Manchester on May 4, returning on May 9.",
+            ),
+            (
+                "So yesterday I spoke to Henley and they said the PwC audit will start on the thirteenth.",
+                "Yesterday I spoke to Henley and they said the PwC audit will start on the 13th.",
+            ),
+            (
+                "The meeting is at three pm in room twelve no sorry room 21.",
+                "The meeting is at 3 pm in room 21.",
+            ),
+            (
+                "The quarterly revenue was four point two million which is up 8% from last year.",
+                "The quarterly revenue was 4.2 million, which is up 8 percent from last year.",
+            ),
+        ] {
+            assert_eq!(validate(raw, cand, &gl(), 40), vec![], "{raw} -> {cand}");
+        }
+    }
+
+    #[test]
+    fn corrections_and_spoken_numbers_do_not_open_other_holes() {
+        // a real "no" is still a negation
+        let f = validate("there is no milk left", "There is milk left.", &[], 40);
+        assert!(f.iter().any(|x| matches!(x, FlippedNegation { .. })));
+        // a correction does not license dropping the rest of the dictation
+        let f = validate(
+            "send the contract to john no wait to james and copy the legal team on the thread",
+            "Send it to James.",
+            &[],
+            40,
+        );
+        assert!(f.iter().any(|x| matches!(x, LengthDrift { .. })));
+        // spoken numbers support only their own values
+        let f = validate(
+            "the invoice is for twelve hundred dollars",
+            "The invoice is for $1,500.",
+            &[],
+            40,
+        );
+        assert!(f.contains(&InventedNumber {
+            token: "1500".into()
+        }));
+        assert!(invented_numbers("two point four million pounds", "\u{a3}2,400,000").is_empty());
+        assert!(invented_numbers("oh seven seven double oh nine", "077009").is_empty());
+        let f = validate("we need two point four", "We need 2.5.", &[], 40);
+        assert!(f.contains(&InventedNumber { token: "25".into() }));
+        let f = validate("it is due on the sixth", "It is due on the 7th.", &[], 40);
+        assert!(f.contains(&InventedNumber { token: "7".into() }));
     }
 
     #[test]

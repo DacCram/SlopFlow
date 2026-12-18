@@ -175,6 +175,12 @@ transport.
 LLM output is rejected (→ deterministic text, reason logged) on invented numbers/proper nouns,
 flipped negations, repetition loops, prompt leakage, chatbot replies, or length drift > 40 %.
 
+The checks must not reject the edits cleanup exists for (BENCHMARKS §5b): numbers the raw text
+spells out (ordinals, "twelve hundred", "two point four million", "oh seven double oh") count as
+present; a "no" that marks a self-correction ("no wait", "45 dollars no 55") is not a negation;
+and the shorter length a resolved self-correction or a spoken address ("john dot smith at example
+dot com") produces is not drift. Each exception has tests showing the original catch still fires.
+
 ## D-13 Paste hardening — DECIDED design
 
 Default to Handy's `reliable_paste` path (delayed-render clipboard **with** the three Win+V/cloud
