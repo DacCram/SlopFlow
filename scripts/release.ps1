@@ -34,7 +34,11 @@ Set-VersionIn 'src-tauri\Cargo.toml' '(?m)^version = "[^"]+"' ('version = "' + $
 
 # 2. Signed build (NSIS installer + .sig).
 $env:TAURI_SIGNING_PRIVATE_KEY = [IO.File]::ReadAllText($KeyFile)
-$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ''
+# PowerShell deletes a variable set to '', so the key has a password, kept beside it.
+$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = [IO.File]::ReadAllText(($KeyFile -replace '\.key$', '.password')).Trim()
+# Native tools write progress to stderr; Windows PowerShell 5.1 turns that into a terminating
+# error under 'Stop', so judge them by exit code only.
+$ErrorActionPreference = 'Continue'
 try {
     $overlay = Join-Path ([IO.Path]::GetTempPath()) 'slopflow-release.conf.json'
     [IO.File]::WriteAllText($overlay, '{"bundle":{"createUpdaterArtifacts":true}}', $utf8)
@@ -43,6 +47,7 @@ try {
 } finally {
     Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY, Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue
 }
+$ErrorActionPreference = 'Stop'
 
 $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $root 'src-tauri\target' }
 $nsisDir = Join-Path $target 'release\bundle\nsis'
@@ -76,6 +81,7 @@ if ($SkipPublish) { "Built in $out (not published)"; exit 0 }
 # 4. Publish. The release must be marked latest for the updater URL to resolve.
 $body = if ($Notes) { $Notes } else { "SlopFlow $Version" }
 $body += "`n`nSHA-256 ``$assetName``: ``$hash``"
+$ErrorActionPreference = 'Continue'
 gh release create "v$Version" --repo $Repo --title "SlopFlow $Version" --notes $body --latest `
     (Join-Path $out $assetName) (Join-Path $out "$assetName.sig") (Join-Path $out 'latest.json')
 if ($LASTEXITCODE -ne 0) { throw "gh release create failed ($LASTEXITCODE)" }
