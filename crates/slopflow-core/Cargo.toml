@@ -1,0 +1,28 @@
+[package]
+name = "slopflow-core"
+description = "SlopFlow platform-agnostic core: push-to-talk state machine, audio conditioning, mic session hold, quality modes, cleanup + validator, learning loop, evaluation. No OS APIs."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["http"]
+# Enables the loopback llama-server HTTP backend (`llm::server`). Off => only the trait.
+http = ["dep:ureq"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+log.workspace = true
+regex.workspace = true
+once_cell.workspace = true
+strsim.workspace = true
+rusqlite.workspace = true
+sha2.workspace = true
+ureq = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true

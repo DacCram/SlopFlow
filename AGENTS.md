@@ -1,6 +1,131 @@
-# AGENTS.md
+# AGENTS.md — SlopFlow
 
-This file provides guidance to AI coding assistants working with code in this repository.
+Provider-agnostic guide for any coding agent or orchestrator (Claude Code, Google Antigravity,
+others). Claude-only conventions live in `CLAUDE.md`; nothing here depends on them.
+
+**SlopFlow** is a local-first Windows 11 dictation app (personal Wispr Flow replacement),
+specialised for quiet/mumbled speech over **AirPods Pro (Bluetooth HFP)** with
+**Hold-Caps-Lock push-to-talk** and a local self-improvement loop. It is a fork of
+[cjpais/Handy](https://github.com/cjpais/Handy) v0.10.3 (Tauri 2 + Rust + React, ASR via the
+`transcribe-cpp` crate). Target machine: Windows 11 x64, Ryzen 7 5700X, 32 GB RAM, RTX 4060 8 GB,
+AirPods Pro (primary mic), Plantronics Blackwire 3220 USB (secondary).
+
+Read before working: `docs/PROGRESS.md` (state + next work packages), `docs/DECISIONS.md`,
+`docs/BENCHMARKS.md`, `docs/HANDY_AUDIT.md` (exact upstream seams with line numbers).
+
+## Remotes & branches
+
+- `origin` = https://github.com/DacCram/SlopFlow, `upstream` = https://github.com/cjpais/Handy.git
+- Integration branch: `main` (keep it green). Work packages land as one reviewed vertical slice at a time.
+- Upstream sync: `git fetch upstream && git merge upstream/main` — keep SlopFlow edits to Handy
+  files as one-line calls into `src-tauri/src/slopflow/` so merges stay trivial.
+
+## Repository layout (SlopFlow additions)
+
+```
+Cargo.toml                    # workspace: crates/* only; src-tauri is EXCLUDED (own Cargo.lock, upstream-merge friendly)
+crates/slopflow-core/         # pure Rust, no OS/Tauri/GPU deps; all SlopFlow logic + unit tests
+  src/contracts.rs            # FROZEN shared types (v1) — mirrored in src/slopflow/types.ts (to be created)
+  src/settings.rs             # FROZEN SlopFlowSettings (slopflow.json)
+  src/paths.rs                # FROZEN directory layout
+  src/{ptt,audio,session,modes,cleanup,paste,profiles,learning,text,eval}.rs  # module boundaries
+crates/slopflow-win/          # Windows platform layer (#[cfg(windows)]; empty elsewhere)
+src-tauri/src/slopflow/       # thin Tauri glue (NOT yet wired into lib.rs — work package P1-0)
+src/slopflow/                 # (planned) SlopFlow React views + types.ts
+trainer/                      # (planned, P3-B) isolated Python LoRA runner; never needed at dictation runtime
+scripts/bench/                # (planned, P0-A/B) reproducible ASR + cleanup-LLM benchmarks
+docs/                         # DECISIONS, BENCHMARKS, PROGRESS, HANDY_AUDIT
+```
+
+## Build & test commands (Windows 11, native MSVC — the only supported build host)
+
+```powershell
+bun install
+bun run tauri dev                      # dev app (debug build regenerates src/bindings.ts)
+bun run tauri build                    # NSIS installer (Vulkan backend on x64, per upstream Cargo.toml)
+cargo test  --workspace                # slopflow-core + slopflow-win (fast, no GPU)
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all -- --check
+cd src-tauri; cargo test; cargo clippy --all-targets   # full app (compiles transcribe.cpp/ggml; slow first time)
+bun run lint; bun run format:check; bun run check:translations
+```
+
+Prerequisites: VS 2022 Build Tools (Desktop C++ workload), Rust stable (MSVC host), Bun, CMake,
+Vulkan SDK (`$env:VULKAN_SDK`), optional CUDA 12.x (`nvcc`) for the CUDA benchmark build. Dev model:
+`src-tauri/resources/models/silero-vad-v6.2-F32.gguf` (see "Model Setup" in the Handy section below).
+
+**Do not** cross-compile Windows from Linux (MinGW/SPIR-V/Vulkan on a Linux VM was tried and
+aborted — see `docs/PROGRESS.md` "Failed approaches"). `crates/slopflow-core` tests are portable and
+may run anywhere.
+
+## Frozen contracts
+
+- `crates/slopflow-core/src/contracts.rs` (CONTRACT_VERSION = 1), `settings.rs`, `paths.rs`.
+- JSON wire format: camelCase fields; data-carrying enums are `{"kind": "<camelCaseVariant>", ...}`.
+- Never rename/remove/re-mean a field or variant without lead approval + `CONTRACT_VERSION` bump.
+  Adding an optional `#[serde(default)]` field is allowed; mirror it in `src/slopflow/types.ts`
+  and extend `settings::tests::contract_json_shapes_are_stable`.
+- State machines take time as input (`Millis`) and never read clocks or call OS APIs.
+
+### Directory layout (Windows)
+
+- `%APPDATA%\SlopFlow` — `settings_store.json` (Handy settings), `slopflow.json` (SlopFlow settings).
+- `%LOCALAPPDATA%\SlopFlow` — models, `history.db`, recordings, logs, `slopflow.db` (learning),
+  `clips\`, `llm\` (llama-server), `trainer\` (venv).
+- Portable mode: everything under `Data\` next to the exe (marker file `portable` containing
+  `SlopFlow Portable Mode`). Implemented in `src-tauri/src/portable.rs`.
+
+### SlopFlow module map (owner work package → planned public API)
+
+| Module                         | WP          | Public API (planned, frozen names)                                                                                                                                                                                                        |
+| ------------------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core::ptt`                    | P1-A        | `PttMachine::new(PttConfig)`, `on_input(PttInput) -> (HookVerdict, Vec<PttAction>)`, `is_active()`                                                                                                                                        |
+| `core::text`                   | P1-A        | `words`, `normalize_for_compare`, `phonetic_key`, `phonetic_similarity`                                                                                                                                                                   |
+| `win::keyboard`                | P1-A        | `KeyboardHook::install(PttConfig, Box<dyn Fn(PttInput) -> HookVerdict + Send + Sync>)`, `inject_caps_toggle()`, `is_key_physically_down(vk)`; drop = uninstall                                                                            |
+| `core::audio`                  | P1-B        | `conditioning::Chain::new(ConditioningConfig).process(&mut [f32]) -> AudioStats`, `preroll::Ring`, `meter`, `vad_gate::gate(&[f32 probs], VadParams) -> Option<Span>`, `hfp_sim`                                                          |
+| `core::session`                | P1-B        | `MicSession::on_event(SessionEvent) -> Vec<SessionCommand>` (Smart Session Hold / Instant Release)                                                                                                                                        |
+| `win::audio_endpoints`         | P1-B        | `list_capture() -> Vec<EndpointIdentity>`, `find(&EndpointIdentity)`, `EndpointWatcher`                                                                                                                                                   |
+| `core::modes`                  | P1-C        | `resolve(&ModeInputs) -> (ModePlan, Vec<ModeWarning>)`, `GamingDetector` (hysteresis)                                                                                                                                                     |
+| `core::cleanup`                | P1-C        | `deterministic::clean`, `prompt::build`, `validator::validate(raw, candidate) -> Vec<ValidationFailure>`, `engine::run(&CleanupRequest, Option<&dyn LlmBackend>) -> CleanupOutcome`, `llm_server` (loopback llama-server, feature `http`) |
+| `win::gpu`                     | P1-C        | `best_probe() -> Box<dyn VramProbe>` (NVML runtime-loaded, DXGI fallback)                                                                                                                                                                 |
+| `core::paste`                  | P1-D        | `decide(&DictationContext, &ForegroundInfo, PasteMethod, &str) -> PasteDecision`, `default_method(process, category)`                                                                                                                     |
+| `win::{focus,clipboard,input}` | P1-D        | `foreground_info()`, `snapshot()/restore()`, `set_text_transient()` (+ history/cloud exclusion formats), `send_paste_chord(PasteMethod)`, `type_unicode`                                                                                  |
+| `win::uia`                     | P1-D / P2-A | `set_focused_value`; `capture_context(budget_ms) -> DictationContext`, `read_focused_text(max)`                                                                                                                                           |
+| `core::profiles`               | P2-C        | `builtin_profiles()`, `match_profile(&[AppProfile], &ForegroundInfo)`, `categorize`                                                                                                                                                       |
+| `core::learning`               | P2-B        | `diff`, `classifier`, `store::LearningStore` (SQLite `slopflow.db`), `retrieval::{few_shots, glossary}`                                                                                                                                   |
+| `core::eval`                   | P3-A/B      | `wer`, `compute(&[EvalSample]) -> EvalMetrics`, `gate(active, candidate) -> GateDecision`                                                                                                                                                 |
+
+### IPC (Tauri commands / events) — frozen names
+
+Commands: `slopflow_get_settings`, `slopflow_set_settings`, `slopflow_get_diagnostics`,
+`slopflow_list_mics`, `slopflow_set_mic_profile`, `slopflow_set_quality_mode`,
+`slopflow_record_test`, `slopflow_learning_*` (P2), `slopflow_train_*` (P3).
+Events: `slopflow://overlay-state` (`OverlayState`), `slopflow://level` (`LevelMeter`),
+`slopflow://mode-changed` (`ModePlan`), `slopflow://withheld` (`{text, reason}`).
+
+## Coding conventions
+
+- Rust 2021, `cargo fmt`, clippy clean with `-D warnings` for `crates/*`.
+- Logic goes in `slopflow-core` with unit tests; OS calls only in `slopflow-win`; Tauri only in
+  `src-tauri/src/slopflow/`. Handy files get at most one-line hooks into `slopflow::*`.
+- Privacy invariants: zero telemetry; inference only in-process or on `127.0.0.1`; nothing from
+  password fields / private windows / excluded apps is stored or learned (`DictationContext::is_sensitive`).
+- Every dictation path must fail safe: on any SlopFlow error, fall back to Handy's behaviour
+  (raw/deterministic text, plain paste), never lose the transcript, never leave the mic open.
+- Frontend: React + TS + Tailwind; all user-facing strings through i18next (`bun run check:translations`).
+
+## Work-package protocol (any orchestrator)
+
+1. Each work package (see `docs/PROGRESS.md`) lists: owned files, contracts consumed, forbidden
+   files, acceptance tests. Workers touch only owned files; use one git worktree/branch per package.
+2. Workers never edit frozen contracts or merge to `main`; they report contract friction instead.
+3. The lead reviews each diff, merges one slice at a time, re-runs the build + tests above, and
+   updates `docs/PROGRESS.md` (checklist, next packages, env notes, blockers, failed approaches).
+4. Leave `main` green and remove merged worktrees at phase boundaries.
+
+---
+
+# Upstream Handy reference (unchanged guidance from Handy v0.10.3)
 
 ## Development Commands
 

@@ -1,4 +1,4 @@
-//! Portable mode support for Handy.
+//! Portable mode support for SlopFlow (from Handy).
 //!
 //! When a file named `portable` exists next to the executable, all user data
 //! (settings, models, recordings, database, logs) is stored in a `Data/`
@@ -31,7 +31,7 @@ pub fn init() {
             // empty/invalid marker alongside an existing Data/ dir, this is a
             // real portable install — upgrade the marker in place.
             eprintln!("[portable] upgrading legacy empty marker to magic string");
-            let _ = std::fs::write(&marker_path, "Handy Portable Mode");
+            let _ = std::fs::write(&marker_path, "SlopFlow Portable Mode");
             true
         } else {
             false
@@ -80,22 +80,44 @@ pub fn data_dir() -> Option<&'static PathBuf> {
     PORTABLE_DATA_DIR.get().and_then(|v| v.as_ref())
 }
 
+/// SlopFlow: on Windows (non-portable) all directories are fixed under known
+/// folders, independent of the bundle identifier, so SlopFlow never shares a
+/// directory with an installed Handy:
+/// * `%LOCALAPPDATA%\SlopFlow` — bulk machine-local data: models, history.db,
+///   recordings, logs, learning store, training clips, trainer venv.
+/// * `%APPDATA%\SlopFlow` — small roaming config: `settings_store.json`.
+///
+/// Returns `None` when the variable is missing (then Tauri's identifier-based
+/// directory is used as a fallback).
+#[cfg(windows)]
+fn slopflow_known_dir(var: &str) -> Option<PathBuf> {
+    std::env::var_os(var)
+        .filter(|base| !base.is_empty())
+        .map(|base| PathBuf::from(base).join("SlopFlow"))
+}
+
 /// Portable-aware replacement for `app.path().app_data_dir()`.
 pub fn app_data_dir(app: &tauri::AppHandle) -> Result<PathBuf, tauri::Error> {
     if let Some(dir) = data_dir() {
-        Ok(dir.clone())
-    } else {
-        app.path().app_data_dir()
+        return Ok(dir.clone());
     }
+    #[cfg(windows)]
+    if let Some(dir) = slopflow_known_dir("LOCALAPPDATA") {
+        return Ok(dir);
+    }
+    app.path().app_data_dir()
 }
 
 /// Portable-aware replacement for `app.path().app_log_dir()`.
 pub fn app_log_dir(app: &tauri::AppHandle) -> Result<PathBuf, tauri::Error> {
     if let Some(dir) = data_dir() {
-        Ok(dir.join("logs"))
-    } else {
-        app.path().app_log_dir()
+        return Ok(dir.join("logs"));
     }
+    #[cfg(windows)]
+    if let Some(dir) = slopflow_known_dir("LOCALAPPDATA") {
+        return Ok(dir.join("logs"));
+    }
+    app.path().app_log_dir()
 }
 
 /// Resolve a relative path against the app data directory (portable-aware).
@@ -106,20 +128,25 @@ pub fn resolve_app_data(app: &tauri::AppHandle, relative: &str) -> Result<PathBu
 
 /// Get the path to use with `tauri-plugin-store`.
 /// Returns an absolute path in portable mode (so the store plugin writes to
-/// the portable Data dir) or the original relative path otherwise.
+/// the portable Data dir), `%APPDATA%\SlopFlow\<relative>` on Windows, or the
+/// original relative path otherwise.
 pub fn store_path(relative: &str) -> PathBuf {
     if let Some(dir) = data_dir() {
-        dir.join(relative)
-    } else {
-        PathBuf::from(relative)
+        return dir.join(relative);
     }
+    // SlopFlow: roaming settings live in %APPDATA%\SlopFlow on Windows.
+    #[cfg(windows)]
+    if let Some(dir) = slopflow_known_dir("APPDATA") {
+        return dir.join(relative);
+    }
+    PathBuf::from(relative)
 }
 
 /// Check if a marker file path contains the portable magic string.
 /// Extracted for testability.
 fn is_valid_portable_marker(path: &std::path::Path) -> bool {
     std::fs::read_to_string(path)
-        .map(|s| s.trim().starts_with("Handy Portable Mode"))
+        .map(|s| s.trim().starts_with("SlopFlow Portable Mode"))
         .unwrap_or(false)
 }
 
@@ -134,7 +161,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let marker = dir.join("portable");
         let mut f = std::fs::File::create(&marker).unwrap();
-        write!(f, "Handy Portable Mode").unwrap();
+        write!(f, "SlopFlow Portable Mode").unwrap();
         assert!(is_valid_portable_marker(&marker));
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -183,7 +210,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let marker = dir.join("portable");
         let mut f = std::fs::File::create(&marker).unwrap();
-        write!(f, "  Handy Portable Mode\n").unwrap();
+        write!(f, "  SlopFlow Portable Mode\n").unwrap();
         assert!(is_valid_portable_marker(&marker));
         std::fs::remove_dir_all(dir).unwrap();
     }
