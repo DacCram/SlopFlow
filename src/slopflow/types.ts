@@ -386,3 +386,51 @@ export const SlopFlowSettingsSchema = z
   })
   .passthrough();
 export type SlopFlowSettings = z.infer<typeof SlopFlowSettingsSchema>;
+
+// ---- learning / review (P2-C) ---------------------------------------------------------------
+
+/** `DictationRecord` (contracts.rs): one stored dictation row. */
+export const DictationRecordSchema = z.object({
+  id: z.number().int(),
+  createdAt: z.number(),
+  mic: MicProfileSchema,
+  stats: AudioStatsSchema,
+  rawAsr: z.string(),
+  cleaned: z.string(),
+  pasted: z.string(),
+  verified: opt(z.string()),
+  processName: z.string(),
+  windowTitle: z.string(),
+  category: AppCategorySchema,
+  rawWav: opt(z.string()),
+  conditionedWav: opt(z.string()),
+  asrModelId: z.string(),
+  cleanupModelId: opt(z.string()),
+  mode: QualityModeSchema,
+  latency: StageLatencySchema,
+});
+export type DictationRecord = z.infer<typeof DictationRecordSchema>;
+
+/** `ConfusionPair` (contracts.rs). */
+export const ConfusionPairSchema = z.object({
+  id: z.number().int(),
+  heard: z.string(),
+  intended: z.string(),
+  phoneticSignature: z.string(),
+  appScope: opt(z.string()),
+  confidence: z.number(),
+  count: z.number().int(),
+  lastSeen: z.number(),
+  approved: z.boolean(),
+});
+export type ConfusionPair = z.infer<typeof ConfusionPairSchema>;
+
+/** Result of `slopflow_learning_purge` (PROPOSED, not in the frozen contracts). */
+export const PurgeResultSchema = z.object({ deleted: z.number().int() });
+export type PurgeResult = z.infer<typeof PurgeResultSchema>;
+
+/** Result of `slopflow_learning_export` (PROPOSED): absolute path of the written file. */
+export const ExportResultSchema = z.object({ path: z.string() });
+export type ExportResult = z.infer<typeof ExportResultSchema>;
+
+export type AppProfile = z.infer<typeof AppProfileSchema>;
