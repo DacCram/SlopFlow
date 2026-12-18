@@ -1,1 +1,4 @@
 src-tauri/src/catalog/catalog.json -text
+# The trainer prompt must match the runtime prompt byte for byte (training.rs test), so it is
+# LF in every checkout, including Windows runners with core.autocrlf=true.
+trainer/slopflow_trainer/prompt.txt text eol=lf
