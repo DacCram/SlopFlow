@@ -1,0 +1,109 @@
+{
+  "llama_cpp": {
+    "repo": "https://github.com/ggml-org/llama.cpp",
+    "tag": "b13435",
+    "commit": "0c93da0d76cbbb62489684e048407cfeff73bd31",
+    "version_string": "1.2.0-dev (build 13435, commit 0c93da0d7), Clang 22.1.8",
+    "note": "The only non-prerelease GitHub release (v1.2.0) ships no Windows binaries; official bNNNN build tags (flagged prerelease by upstream convention) carry them. Pinned the newest at fetch time.",
+    "assets": [
+      {
+        "name": "llama-b13435-bin-win-cuda-12.4-x64.zip",
+        "size": 390527720,
+        "sha256": "e40bfae9707afcbc0fb2568e51aa475be055bee84f2c80c09da86b1fc11c59a5",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13435/llama-b13435-bin-win-cuda-12.4-x64.zip"
+      },
+      {
+        "name": "cudart-llama-bin-win-cuda-12.4-x64.zip",
+        "size": 391443627,
+        "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13435/cudart-llama-bin-win-cuda-12.4-x64.zip"
+      },
+      {
+        "name": "llama-b13435-bin-win-vulkan-x64.zip",
+        "size": 30929806,
+        "sha256": "3944d9c22ea564b768eff65086dd701686912b9d4c4f88306dff6fe9c35fffc4",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13435/llama-b13435-bin-win-vulkan-x64.zip"
+      }
+    ],
+    "sha256_verified_against": "GitHub release API asset digest (matched local Get-FileHash)"
+  },
+  "models": [
+    {
+      "id": "qwen3-0.6b-q8",
+      "tier": "compact-baseline",
+      "repo": "Qwen/Qwen3-0.6B-GGUF",
+      "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
+      "file": "Qwen3-0.6B-Q8_0.gguf",
+      "size_bytes": 639446688,
+      "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+      "url": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf",
+      "license": "apache-2.0"
+    },
+    {
+      "id": "qwen3-1.7b-q8",
+      "tier": "compact-baseline",
+      "repo": "Qwen/Qwen3-1.7B-GGUF",
+      "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
+      "file": "Qwen3-1.7B-Q8_0.gguf",
+      "size_bytes": 1834426016,
+      "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+      "url": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf",
+      "license": "apache-2.0"
+    },
+    {
+      "id": "qwen3-4b-2507-q4km",
+      "tier": "quality-baseline",
+      "repo": "unsloth/Qwen3-4B-Instruct-2507-GGUF",
+      "revision": "a06e946bb6b655725eafa393f4a9745d460374c9",
+      "file": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+      "size_bytes": 2497281120,
+      "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+      "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+      "license": "apache-2.0"
+    },
+    {
+      "id": "s1-mini-q4km",
+      "tier": "compact-finetune",
+      "repo": "superwhisper/s1-mini-GGUF",
+      "revision": "34add00a48a2e5d24e5a4ee5405a99620a3a240c",
+      "file": "s1-mini-q4_k_m.gguf",
+      "size_bytes": 484219808,
+      "sha256": "3b41ebe2502cbd03e811d5d16b022f5ab551eda58d62597d152f89535003c634",
+      "url": "https://huggingface.co/superwhisper/s1-mini-GGUF/resolve/34add00a48a2e5d24e5a4ee5405a99620a3a240c/s1-mini-q4_k_m.gguf",
+      "license": "other"
+    },
+    {
+      "id": "speakoflow-mini-q8",
+      "tier": "compact-finetune",
+      "repo": "SpeakoFlow/speakoflow-mini",
+      "revision": "835431771f72820251fe6c6b4b07f12b000e2647",
+      "file": "SpeakoFlow-Mini-0.8B-Q8_0.gguf",
+      "size_bytes": 833591776,
+      "sha256": "696769bb6911f51bc231b112926e934cf7bfc760e6cdfa24212907bc5ad41fc9",
+      "url": "https://huggingface.co/SpeakoFlow/speakoflow-mini/resolve/835431771f72820251fe6c6b4b07f12b000e2647/SpeakoFlow-Mini-0.8B-Q8_0.gguf",
+      "license": "apache-2.0"
+    },
+    {
+      "id": "munrelscribe-nano-en-q4km",
+      "tier": "compact-finetune",
+      "repo": "flowcorp-ch/MunrelScribe-Nano-en",
+      "revision": "b8965a37b7d26f72412349aa76d257b1b13d03f3",
+      "file": "MunrelScribe-Nano-en-Q4_K_M.gguf",
+      "size_bytes": 396704576,
+      "sha256": "02b3eb0b385d54a5c2fbe5c4a29c144fee9196972a22eef5d4659120147f49b5",
+      "url": "https://huggingface.co/flowcorp-ch/MunrelScribe-Nano-en/resolve/b8965a37b7d26f72412349aa76d257b1b13d03f3/MunrelScribe-Nano-en-Q4_K_M.gguf",
+      "license": "other"
+    },
+    {
+      "id": "ministral3-3b-formatter-q4km",
+      "tier": "quality-finetune",
+      "repo": "justusraw/Ministral-3-3B-Parakeet-formatter",
+      "revision": "e4a41c7e9f0457f44eaf377c772cf84fe0cd7151",
+      "file": "Ministral-3-3B-dictation-v4-Q4_K_M.gguf",
+      "size_bytes": 2146504416,
+      "sha256": "dc9620df1f53e92e6113b69ac16f56b82ea735e736b74c9aaf31ea4c901dbfcd",
+      "url": "https://huggingface.co/justusraw/Ministral-3-3B-Parakeet-formatter/resolve/e4a41c7e9f0457f44eaf377c772cf84fe0cd7151/Ministral-3-3B-dictation-v4-Q4_K_M.gguf",
+      "license": "apache-2.0"
+    }
+  ]
+}
