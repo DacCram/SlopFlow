@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Radio } from "../../components/ui/Radio";
+import { commands } from "@/bindings";
 import { getSettings, setSettings } from "../api";
 import type { SlopFlowSettings } from "../types";
 import { Card } from "./Card";
@@ -53,8 +54,12 @@ export const MicCard: React.FC = () => {
     if (!settings) return;
     setFailed(false);
     const r = await setSettings(apply(settings, c));
-    if (r.status === "ok") setLocal(r.data);
-    else setFailed(true);
+    if (r.status === "ok") {
+      setLocal(r.data);
+      // Drop any device picked in Handy's (hidden) microphone menu so SlopFlow's
+      // chooser applies: AirPods, or the Blackwire when "wired" is chosen.
+      await commands.setSelectedMicrophone("default");
+    } else setFailed(true);
   };
 
   const selected = settings ? currentChoice(settings) : null;
