@@ -77,7 +77,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJBQjcyMDk1MjA2NjAxRjkKUldUNUFXWWdsU0MzdXRRZi8zYzhqV2FaNUVDbDd2Rk5VM1IvWWowVXdmRFNKQ1BrMXF5RFFsLy8K",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk2Qjk3NTAwNzE2N0REQTIKUldTaTNXZHhBSFc1bHNsWVptOEpsSFRkL2NXcEY4aGw0YUlVSjlRVGF3VFNNYzRXaVZPMEMyT3MK",
       "endpoints": [
         "https://github.com/DacCram/SlopFlow/releases/latest/download/latest.json"
       ]

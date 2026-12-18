@@ -74,8 +74,25 @@ fn resolve_paths() -> Option<SlopFlowPaths> {
 
 /// Called once from `lib.rs` setup. Loads `slopflow.json` (defaults if missing or
 /// unreadable — a corrupt file is logged and left in place, never overwritten here).
+/// Set when this start migrated an older `slopflow.json` (one-time changes to Handy settings
+/// happen in [`personal_setup`]).
+static MIGRATED_THIS_START: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// `settings_rev` of a saved settings file, without the migration `load` applies.
+fn saved_rev(file: &std::path::Path) -> Option<u32> {
+    let raw = std::fs::read_to_string(file).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    Some(v.get("settingsRev").and_then(|r| r.as_u64()).unwrap_or(0) as u32)
+}
+
 pub fn init(app: &tauri::App) {
     let paths = resolve_paths();
+    if let Some(p) = &paths {
+        if saved_rev(&p.settings_file()).is_some_and(|r| r < slopflow_core::settings::SETTINGS_REV) {
+            MIGRATED_THIS_START.store(true, std::sync::atomic::Ordering::Release);
+        }
+    }
     let settings = match &paths {
         Some(p) => {
             let file = p.settings_file();
@@ -146,6 +163,16 @@ fn personal_setup(app: &AppHandle) {
         // Live overlay: shows the streaming model's text while you speak.
         s.overlay_style = OverlayStyle::Live;
         crate::settings::write_settings(app, s);
+    }
+    // Once, when an older settings file is migrated: turn on update checks so the footer's
+    // Update button offers new SlopFlow releases (asked for; the user can turn it off again).
+    if MIGRATED_THIS_START.load(std::sync::atomic::Ordering::Acquire) {
+        let mut s = crate::settings::get_settings(app);
+        if !s.update_checks_enabled {
+            s.update_checks_enabled = true;
+            crate::settings::write_settings(app, s);
+            log::info!("SlopFlow: update checks turned on (GitHub releases of DacCram/SlopFlow)");
+        }
     }
     if cfg!(windows) {
         if let Err(e) = crate::commands::initialize_enigo(app.clone()) {

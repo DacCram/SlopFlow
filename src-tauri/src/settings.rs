@@ -605,8 +605,9 @@ fn default_autostart_enabled() -> bool {
 }
 
 fn default_update_checks_enabled() -> bool {
-    // SlopFlow: zero network traffic unless the user opts in (privacy requirement).
-    false
+    // SlopFlow: on, so the footer's Update button offers new releases. The only request is
+    // GitHub's releases/latest/download/latest.json for DacCram/SlopFlow; no telemetry.
+    true
 }
 
 fn default_show_whats_new_on_update() -> bool {

@@ -32,6 +32,7 @@ where
         slopflow_get_settings,
         slopflow_set_settings,
         slopflow_get_diagnostics,
+        slopflow_get_usage_stats,
         slopflow_list_mics,
         slopflow_set_mic_profile,
         slopflow_set_quality_mode,
@@ -88,6 +89,68 @@ pub fn slopflow_set_settings(
     // Quality mode, VRAM cap, model choices or auto-gaming may have changed.
     let _ = super::modes::replan(&app);
     Ok(settings)
+}
+
+/// Dictation totals for the home page, from Handy's history (`history.db`). Recording
+/// lengths come from the WAV sizes (16 kHz mono 16-bit).
+#[tauri::command]
+pub async fn slopflow_get_usage_stats(
+    app: AppHandle,
+) -> Result<slopflow_core::contracts::UsageStats, String> {
+    use chrono::{Local, TimeZone};
+    use slopflow_core::stats::{compute, word_count, Dictation};
+    let hm = app
+        .try_state::<std::sync::Arc<crate::managers::history::HistoryManager>>()
+        .ok_or("history not ready")?
+        .inner()
+        .clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let recordings = hm.recordings_dir().to_path_buf();
+        let db = recordings
+            .parent()
+            .ok_or("no app data dir")?
+            .join("history.db");
+        let conn = rusqlite::Connection::open_with_flags(
+            &db,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT file_name, timestamp, transcription_text, post_processed_text \
+                 FROM transcription_history WHERE source_name IS NULL",
+            )
+            .map_err(|e| e.to_string())?;
+        let day_of = |ts: i64| -> i64 {
+            Local
+                .timestamp_opt(ts, 0)
+                .single()
+                .map(|t| t.date_naive().signed_duration_since(chrono::NaiveDate::default()).num_days())
+                .unwrap_or(0)
+        };
+        let rows: Vec<Dictation> = stmt
+            .query_map([], |r| {
+                let file: String = r.get(0)?;
+                let ts: i64 = r.get(1)?;
+                let raw: String = r.get(2)?;
+                let processed: Option<String> = r.get(3)?;
+                Ok((file, ts, processed.unwrap_or(raw)))
+            })
+            .map_err(|e| e.to_string())?
+            .filter_map(Result::ok)
+            .map(|(file, ts, text)| Dictation {
+                day: day_of(ts),
+                words: word_count(&text),
+                seconds: std::fs::metadata(recordings.join(&file))
+                    .ok()
+                    .map(|m| m.len().saturating_sub(44) as f32 / 32_000.0),
+            })
+            .collect();
+        let today = day_of(chrono::Utc::now().timestamp());
+        Ok(compute(&rows, today))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Snapshot for the diagnostics page. Fields are filled in as their subsystems are wired

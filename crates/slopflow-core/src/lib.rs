@@ -26,6 +26,7 @@ pub mod profiles;
 pub mod ptt;
 pub mod session;
 pub mod spoken;
+pub mod stats;
 pub mod text;
 pub mod training;
 
