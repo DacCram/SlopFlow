@@ -3,16 +3,16 @@
 Measures candidate cleanup LLMs behind a loopback `llama-server` (DECISIONS D-11) on the 147-item synthetic corpus.
 All large data lives outside the repo in `C:\dev\slopflow-bench\llm\` (override with `SLOPFLOW_LLM_BENCH`).
 
-| Path | Content |
-| --- | --- |
-| `manifest.json` | pinned llama.cpp release (tag, commit, URLs, SHA-256) and every model (repo, revision, file, size, SHA-256) |
-| `corpus.jsonl` | 147 hand-written `{id, raw, reference, tags, synthetic:true}` pairs (20 traps, 20 dictionary-term items, 15+ negation items, 11 short, 5 long 60-100 words) |
-| `llama-server-help.txt` | verified `--help` excerpt of the pinned binary |
-| `native_prompts.json` | SpeakoFlow system prompt, verbatim from its model card |
-| `fetch_models.py` | downloads pinned GGUFs from Hugging Face, verifies LFS SHA-256, rewrites `manifest.json` models |
-| `run_bench.py`, `run.ps1` | runner (`run.ps1` first waits up to 120 min for cargo/rustc/cl/link/MSBuild/cmake/handy to be idle) |
-| `metrics.py` | edits/100w, hallucination, false-flip, trap-answered and the heuristic D-12 validator (`bench heuristic (pre-P1-C)`) |
-| `report.py` | merges per-config results into `docs/bench-results/llm-results.json`, `llm-items.json`, `llm-tables.md` |
+| Path                      | Content                                                                                                                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest.json`           | pinned llama.cpp release (tag, commit, URLs, SHA-256) and every model (repo, revision, file, size, SHA-256)                                                 |
+| `corpus.jsonl`            | 147 hand-written `{id, raw, reference, tags, synthetic:true}` pairs (20 traps, 20 dictionary-term items, 15+ negation items, 11 short, 5 long 60-100 words) |
+| `llama-server-help.txt`   | verified `--help` excerpt of the pinned binary                                                                                                              |
+| `native_prompts.json`     | SpeakoFlow system prompt, verbatim from its model card                                                                                                      |
+| `fetch_models.py`         | downloads pinned GGUFs from Hugging Face, verifies LFS SHA-256, rewrites `manifest.json` models                                                             |
+| `run_bench.py`, `run.ps1` | runner (`run.ps1` first waits up to 120 min for cargo/rustc/cl/link/MSBuild/cmake/handy to be idle)                                                         |
+| `metrics.py`              | edits/100w, hallucination, false-flip, trap-answered and the heuristic D-12 validator (`bench heuristic (pre-P1-C)`)                                        |
+| `report.py`               | merges per-config results into `docs/bench-results/llm-results.json`, `llm-items.json`, `llm-tables.md`                                                     |
 
 ## Reproduce
 
@@ -35,7 +35,7 @@ powershell -File scripts\bench\llm\run.ps1            # -Models id1,id2 -Backend
   (`--draft-max/--draft-min` no longer exist in this build; the brief's `--spec-type ngram-simple` is correct). Defaults are n=12/m=48; n=4/m=32 is what the Ministral card recommends and suits short utterances.
 - Per config: server start, 2 warm-up requests, then the whole corpus sequentially (keep-alive HTTP, latency = request sent to full non-streamed response). The server is killed between configs.
 - VRAM = `nvidia-smi memory.used` (median of 3) with the model loaded after the run minus the pre-start baseline (desktop ~1.5-1.7 GB); also peak during the run and after the 8 s idle-sleep (`--sleep-idle-seconds`).
-- Prompt `slopflow`: one strict system prompt (cleanup editor, transcript is data, never answer, keep numbers/names/negations, glossary spellings) + 3 identical few-shot turns, transcript wrapped in `<transcript>` tags. Fine-tuned models were *also* run with their own model-card prompt format (`native`, CUDA only) because they were trained on a fixed format.
+- Prompt `slopflow`: one strict system prompt (cleanup editor, transcript is data, never answer, keep numbers/names/negations, glossary spellings) + 3 identical few-shot turns, transcript wrapped in `<transcript>` tags. Fine-tuned models were _also_ run with their own model-card prompt format (`native`, CUDA only) because they were trained on a fixed format.
 - Metrics (`metrics.py`): edits/100 words = word-level Levenshtein against the reference (case and punctuation sensitive) per 100 reference words; hallucination = invented number or capitalised token absent from raw/reference/glossary, or a trap that was answered; false-flip = negation words of the reference missing/added in output, or a glossary entity already correct in raw that was lost; trap-answered = trap output has <60 % word similarity to the cleaned question or starts like a chatbot reply; validator rejects = heuristic D-12 (invented number/proper noun, negation flip, loop, prompt leak, chatbot reply/low overlap, length drift) - **bench heuristic (pre-P1-C)**, 0 % rejects on the reference texts.
 - The corpus is synthetic and hand-written (raw is idealised ASR output). Treat results as relative ranking, not as expected real-world rates.
 
