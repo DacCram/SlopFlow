@@ -13,6 +13,7 @@
     "otherLanguages": "Andre sprog"
   },
   "sidebar": {
+    "home": "Home",
     "slopflow": "SlopFlow",
     "general": "Generelt",
     "models": "Modeller",
@@ -998,5 +999,94 @@
     "learnMore": "Sådan løser du det",
     "recorderBlocked": "Genveje kan ikke optages lige nu — macOS Secure Input blokerer tastehændelser. Løs advarslen om Secure Input først.",
     "dismiss": "Afvis"
+  },
+  "home": {
+    "title": "Home",
+    "subtitle": "Hold Caps Lock and talk. Everything else happens on its own.",
+    "stats": {
+      "title": "Your dictation",
+      "wordsToday": "Words today",
+      "wordsWeek": "Words this week",
+      "avgWpm": "Average speed",
+      "minutesSaved": "Time saved",
+      "streak": "Streak",
+      "dictations": "Dictations",
+      "empty": "-",
+      "unit": {
+        "min": "min",
+        "h": "hours",
+        "days_one": "day",
+        "days_other": "days"
+      }
+    },
+    "quality": {
+      "title": "Quality",
+      "live": "Live preview: {{model}}",
+      "final": "Final pass: {{model}}",
+      "polish": "Polish: {{model}}",
+      "separator": " · ",
+      "error": "Could not change the quality mode.",
+      "modes": {
+        "maxQuality": {
+          "label": "Max quality",
+          "description": "Best accuracy. A second model re-checks every dictation, so the final text lands a moment later."
+        },
+        "balanced": {
+          "label": "Balanced",
+          "description": "Fast and accurate for everyday use, with lighter cleanup."
+        },
+        "gaming": {
+          "label": "Gaming",
+          "description": "Keeps the GPU free: the smallest models, no extra passes."
+        }
+      }
+    },
+    "mic": {
+      "title": "Microphone",
+      "error": "Could not save the microphone choice.",
+      "options": {
+        "ready": {
+          "label": "AirPods, kept ready for 3 minutes",
+          "tradeoff": "Starts instantly while you keep dictating, then lets go so music returns to full quality. The first word after a break can clip."
+        },
+        "alwaysOpen": {
+          "label": "AirPods mic always open",
+          "tradeoff": "Instant every time, but music stays in mono call quality the whole time."
+        },
+        "wired": {
+          "label": "Blackwire for dictation, AirPods for listening",
+          "tradeoff": "Best audio on both sides. Falls back to the AirPods when the headset is unplugged."
+        }
+      }
+    },
+    "howTo": {
+      "title": "How to dictate",
+      "hold": {
+        "action": "Talk",
+        "keys": "Hold Caps Lock"
+      },
+      "double": {
+        "action": "Hands-free, tap once to finish",
+        "keys": "Double-tap Caps Lock"
+      },
+      "real": {
+        "action": "Real Caps Lock",
+        "keys": "Shift + Caps Lock"
+      },
+      "cancel": {
+        "action": "Cancel",
+        "keys": "Esc"
+      },
+      "clipboard": {
+        "action": "Every transcript is also on the clipboard",
+        "keys": "Ctrl + V"
+      }
+    },
+    "last": {
+      "title": "Last dictation",
+      "copy": "Copy",
+      "copied": "Copied",
+      "empty": "Nothing yet. Hold Caps Lock and say something."
+    }
   }
 }

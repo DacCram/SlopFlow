@@ -8,6 +8,7 @@ import {
   Sparkles,
   Cpu,
   Mic,
+  Home,
 } from "lucide-react";
 import SlopFlowTextLogo from "./icons/SlopFlowTextLogo";
 import HandyHand from "./icons/HandyHand";
@@ -21,6 +22,8 @@ import {
   ModelsSettings,
 } from "./settings";
 import { SlopFlowPage } from "../slopflow/SlopFlowPage";
+import { HomePage } from "../slopflow/home/HomePage";
+import { isHiddenSection } from "../slopflow/personal";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
 
@@ -41,16 +44,22 @@ interface SectionConfig {
 }
 
 export const SECTIONS_CONFIG = {
-  general: {
-    labelKey: "sidebar.general",
-    icon: HandyHand,
-    component: GeneralSettings,
+  home: {
+    labelKey: "sidebar.home",
+    icon: Home,
+    component: HomePage,
     enabled: () => true,
   },
   history: {
     labelKey: "sidebar.history",
     icon: History,
     component: HistorySettings,
+    enabled: () => true,
+  },
+  slopflow: {
+    labelKey: "sidebar.slopflow",
+    icon: Mic,
+    component: SlopFlowPage,
     enabled: () => true,
   },
   models: {
@@ -65,16 +74,10 @@ export const SECTIONS_CONFIG = {
     component: AdvancedSettings,
     enabled: () => true,
   },
-  postprocessing: {
-    labelKey: "sidebar.postProcessing",
-    icon: Sparkles,
-    component: PostProcessingSettings,
-    enabled: (settings) => settings?.post_process_enabled ?? false,
-  },
-  slopflow: {
-    labelKey: "sidebar.slopflow",
-    icon: Mic,
-    component: SlopFlowPage,
+  about: {
+    labelKey: "sidebar.about",
+    icon: Info,
+    component: AboutSettings,
     enabled: () => true,
   },
   debug: {
@@ -83,11 +86,17 @@ export const SECTIONS_CONFIG = {
     component: null,
     enabled: (settings) => settings?.debug_mode ?? false,
   },
-  about: {
-    labelKey: "sidebar.about",
-    icon: Info,
-    component: AboutSettings,
+  general: {
+    labelKey: "sidebar.general",
+    icon: HandyHand,
+    component: GeneralSettings,
     enabled: () => true,
+  },
+  postprocessing: {
+    labelKey: "sidebar.postProcessing",
+    icon: Sparkles,
+    component: PostProcessingSettings,
+    enabled: (settings) => settings?.post_process_enabled ?? false,
   },
 } as const satisfies Record<string, SectionConfig>;
 
@@ -104,7 +113,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { settings } = useSettings();
 
   const availableSections = Object.entries(SECTIONS_CONFIG)
-    .filter(([_, config]) => config.enabled(settings))
+    .filter(([id, config]) => !isHiddenSection(id) && config.enabled(settings))
     .map(([id, config]) => ({ id: id as SidebarSection, ...config }));
 
   return (

@@ -20,6 +20,7 @@ import {
   RecordTestResultSchema,
   SlopFlowSettingsSchema,
   TrainStatusSchema,
+  UsageStatsSchema,
   WithheldEventSchema,
   type AppProfile,
   type ConfusionPair,
@@ -37,6 +38,7 @@ import {
   type RecordTestResult,
   type SlopFlowSettings,
   type TrainStatus,
+  type UsageStats,
   type WithheldEvent,
 } from "./types";
 
@@ -58,6 +60,7 @@ export const COMMANDS = {
   trainPromote: "slopflow_train_promote",
   trainRollback: "slopflow_train_rollback",
   recordTest: "slopflow_record_test",
+  usageStats: "slopflow_get_usage_stats",
   learningListDictations: "slopflow_learning_list_dictations",
   learningVerify: "slopflow_learning_verify",
   learningListConfusions: "slopflow_learning_list_confusions",
@@ -165,6 +168,10 @@ export const recordTest = (seconds = 4) =>
   call<RecordTestResult>(COMMANDS.recordTest, RecordTestResultSchema, {
     seconds,
   });
+
+/** `slopflow_get_usage_stats() -> UsageStats` (totals from Handy's history). */
+export const getUsageStats = () =>
+  call<UsageStats>(COMMANDS.usageStats, UsageStatsSchema);
 
 async function subscribe<T>(
   event: string,

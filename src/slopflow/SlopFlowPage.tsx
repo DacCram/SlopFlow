@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import { SettingsGroup } from "../components/ui/SettingsGroup";
 import { COPY } from "./copy";
 import { DiagnosticsPage } from "./DiagnosticsPage";
 import { SettingsPage } from "./SettingsPage";
@@ -39,22 +38,30 @@ export const SlopFlowPage: React.FC = () => {
 
   return (
     <div className="max-w-3xl w-full mx-auto space-y-6">
-      <SettingsGroup title={COPY.title}>
-        <div className="flex gap-2 px-4 py-2">
-          {tabs.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={`px-3 py-1 rounded-lg text-sm font-medium cursor-pointer transition-colors ${
-                tab === id ? "bg-logo-primary/80" : "hover:bg-line opacity-85"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </SettingsGroup>
+      <header className="px-4">
+        <h1 className="text-xl font-semibold">{COPY.title}</h1>
+      </header>
+      <div
+        role="tablist"
+        className="flex gap-1 p-1 rounded-lg bg-wash w-fit mx-4"
+      >
+        {tabs.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`px-3 py-1.5 rounded-md text-sm font-medium cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-logo-primary ${
+              tab === id
+                ? "bg-background-ui text-white"
+                : "text-ink-2 hover:bg-line"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {available === false && <Placeholder />}
       {tab === "settings" && <SettingsPage />}
       {tab === "diagnostics" && <DiagnosticsPage />}

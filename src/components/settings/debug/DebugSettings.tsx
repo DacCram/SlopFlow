@@ -11,6 +11,7 @@ import { LanguageDetectionWindow } from "./LanguageDetectionWindow";
 import { SettingsGroup } from "../../ui/SettingsGroup";
 import { AlwaysOnMicrophone } from "../AlwaysOnMicrophone";
 import { SoundPicker } from "../SoundPicker";
+import { showUpstreamOnly } from "../../../slopflow/personal";
 import { ClamshellMicrophoneSelector } from "../ClamshellMicrophoneSelector";
 import { UpdateChecksToggle } from "../UpdateChecksToggle";
 import { WhatsNewPreview } from "./WhatsNewPreview";
@@ -70,9 +71,16 @@ export const DebugSettings: React.FC<DebugSettingsProps> = ({
         <ReliablePasteToggle descriptionMode="tooltip" grouped={true} />
         <HoldThreshold descriptionMode="tooltip" grouped={true} />
         <RecordingBuffer descriptionMode="tooltip" grouped={true} />
-        <LanguageDetectionWindow descriptionMode="tooltip" grouped={true} />
+        {showUpstreamOnly() && (
+          <LanguageDetectionWindow descriptionMode="tooltip" grouped={true} />
+        )}
         <AlwaysOnMicrophone descriptionMode="tooltip" grouped={true} />
-        <ClamshellMicrophoneSelector descriptionMode="tooltip" grouped={true} />
+        {showUpstreamOnly() && (
+          <ClamshellMicrophoneSelector
+            descriptionMode="tooltip"
+            grouped={true}
+          />
+        )}
         <KeyboardDiagnostic />
         <LiveLogViewer descriptionMode="tooltip" grouped={true} />
       </SettingsGroup>

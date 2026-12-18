@@ -10,7 +10,7 @@ import type {
 
 export const COPY = {
   navLabel: "SlopFlow",
-  title: "SlopFlow",
+  title: "Dictation",
   tabSettings: "Settings",
   tabDiagnostics: "Diagnostics",
   tabReview: "History & Learning",

@@ -26,10 +26,15 @@ import { LazyStreamClose } from "../LazyStreamClose";
 import { AirPodsMode } from "../AirPodsMode";
 import { FillerWordRemoval } from "../FillerWordRemoval";
 import { VadBackendSelector } from "../VadBackendSelector";
+import { MuteWhileRecording } from "../MuteWhileRecording";
+import { AudioFeedback } from "../AudioFeedback";
+import { OutputDeviceSelector } from "../OutputDeviceSelector";
+import { VolumeSlider } from "../VolumeSlider";
+import { PERSONAL, showUpstreamOnly } from "../../../slopflow/personal";
 
 export const AdvancedSettings: React.FC = () => {
   const { t } = useTranslation();
-  const { getSetting } = useSettings();
+  const { getSetting, audioFeedbackEnabled } = useSettings();
   const experimentalEnabled = getSetting("experimental_enabled") || false;
 
   return (
@@ -43,9 +48,24 @@ export const AdvancedSettings: React.FC = () => {
         <ExperimentalToggle descriptionMode="tooltip" grouped={true} />
       </SettingsGroup>
 
+      {PERSONAL && (
+        <SettingsGroup title={t("settings.sound.title")}>
+          <MuteWhileRecording descriptionMode="tooltip" grouped={true} />
+          <AudioFeedback descriptionMode="tooltip" grouped={true} />
+          <OutputDeviceSelector
+            descriptionMode="tooltip"
+            grouped={true}
+            disabled={!audioFeedbackEnabled}
+          />
+          <VolumeSlider disabled={!audioFeedbackEnabled} />
+        </SettingsGroup>
+      )}
+
       <SettingsGroup title={t("settings.advanced.groups.output")}>
         <PasteMethodSetting descriptionMode="tooltip" grouped={true} />
-        <TypingToolSetting descriptionMode="tooltip" grouped={true} />
+        {showUpstreamOnly() && (
+          <TypingToolSetting descriptionMode="tooltip" grouped={true} />
+        )}
         <ClipboardHandlingSetting descriptionMode="tooltip" grouped={true} />
         <AutoSubmit descriptionMode="tooltip" grouped={true} />
       </SettingsGroup>
@@ -68,7 +88,9 @@ export const AdvancedSettings: React.FC = () => {
 
       {experimentalEnabled && (
         <SettingsGroup title={t("settings.advanced.groups.experimental")}>
-          <PostProcessingToggle descriptionMode="tooltip" grouped={true} />
+          {showUpstreamOnly() && (
+            <PostProcessingToggle descriptionMode="tooltip" grouped={true} />
+          )}
           <KeyboardImplementationSelector
             descriptionMode="tooltip"
             grouped={true}
@@ -77,7 +99,9 @@ export const AdvancedSettings: React.FC = () => {
           <LazyStreamClose descriptionMode="tooltip" grouped={true} />
           <AirPodsMode descriptionMode="tooltip" grouped={true} />
           <VadBackendSelector descriptionMode="tooltip" grouped={true} />
-          <LanguageDetection descriptionMode="tooltip" grouped={true} />
+          {showUpstreamOnly() && (
+            <LanguageDetection descriptionMode="tooltip" grouped={true} />
+          )}
         </SettingsGroup>
       )}
     </div>
