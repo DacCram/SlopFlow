@@ -38,18 +38,34 @@ fn hold_for(profile: MicProfile, hold: AirPodsHoldMode) -> Duration {
             Duration::from_millis(u64::from(idle_grace_ms))
         }
         (MicProfile::AirPodsHfp, AirPodsHoldMode::InstantRelease) => Duration::ZERO,
+        // Handy's always-on mode keeps the stream open; this only covers a lazy close.
+        (_, AirPodsHoldMode::AlwaysOpen) => Duration::from_secs(24 * 3600),
         _ => NON_HFP_HOLD,
     }
 }
 
-/// Turn on Handy's `lazy_stream_close` so [`idle_timeout`] governs when the stream closes.
-/// Called once at startup.
+/// Turn on Handy's `lazy_stream_close` so [`idle_timeout`] governs when the stream closes,
+/// and Handy's always-on microphone exactly when the hold mode is "always open". Called at
+/// startup and when SlopFlow settings change.
 pub fn ensure_lazy_close(app: &AppHandle) {
+    let always = app
+        .try_state::<SlopFlowState>()
+        .is_some_and(|s| matches!(s.settings().mic.airpods_hold, AirPodsHoldMode::AlwaysOpen));
     let mut settings = get_settings(app);
-    if !settings.lazy_stream_close {
+    if !settings.lazy_stream_close || settings.always_on_microphone != always {
         settings.lazy_stream_close = true;
+        settings.always_on_microphone = always;
         write_settings(app, settings);
-        log::info!("SlopFlow: enabled lazy_stream_close for the mic session hold");
+        log::info!("SlopFlow: mic hold set (lazy close on, always open {always})");
+        if let Some(manager) =
+            app.try_state::<std::sync::Arc<crate::managers::audio::AudioRecordingManager>>()
+        {
+            let _ = manager.update_mode(if always {
+                crate::managers::audio::MicrophoneMode::AlwaysOn
+            } else {
+                crate::managers::audio::MicrophoneMode::OnDemand
+            });
+        }
     }
 }
 

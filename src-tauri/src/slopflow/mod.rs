@@ -32,9 +32,11 @@ pub mod commands;
 pub mod hotkey;
 pub mod learn;
 pub mod llm;
+pub mod mic;
 pub mod modes;
 pub mod paste_guard;
 pub mod pipeline;
+pub mod refine;
 pub mod training;
 pub mod ui;
 
@@ -80,6 +82,12 @@ pub fn init(app: &tauri::App) {
             match SlopFlowSettings::load(&file) {
                 Ok(s) => {
                     log::info!("SlopFlow settings loaded from {}", file.display());
+                    // Persist a migration `load` may have applied (idempotent otherwise).
+                    if file.exists() {
+                        if let Err(e) = s.save(&file) {
+                            log::warn!("SlopFlow: could not save migrated settings: {e}");
+                        }
+                    }
                     s
                 }
                 Err(e) => {
@@ -116,13 +124,15 @@ pub fn init(app: &tauri::App) {
 ///   (Windows needs no permission; before this, Caps Lock dictation could run before them and
 ///   fail to paste with "Enigo state not initialized").
 /// * No onboarding: the defaults are already chosen.
+/// * The Live overlay, so the live preview is visible.
 fn personal_setup(app: &AppHandle) {
-    use crate::settings::ModelUnloadTimeout;
+    use crate::settings::{ModelUnloadTimeout, OverlayStyle};
     let mut s = crate::settings::get_settings(app);
     let done = s.selected_language == "en"
         && s.spoken_languages == ["en"]
         && matches!(s.model_unload_timeout, ModelUnloadTimeout::Never)
-        && s.onboarding_completed;
+        && s.onboarding_completed
+        && s.overlay_style == OverlayStyle::Live;
     if !done {
         log::info!(
             "SlopFlow: personal setup (language {:?} -> en, model unload {:?} -> never)",
@@ -133,6 +143,8 @@ fn personal_setup(app: &AppHandle) {
         s.spoken_languages = vec!["en".to_string()];
         s.model_unload_timeout = ModelUnloadTimeout::Never;
         s.onboarding_completed = true;
+        // Live overlay: shows the streaming model's text while you speak.
+        s.overlay_style = OverlayStyle::Live;
         crate::settings::write_settings(app, s);
     }
     if cfg!(windows) {

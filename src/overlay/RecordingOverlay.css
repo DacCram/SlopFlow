@@ -383,7 +383,7 @@
   border-radius: 2px;
   background: var(--s-accent);
   transition:
-    height 80ms linear,
+    height 30ms linear,
     background-color 180ms ease,
     opacity 180ms ease;
 }
@@ -477,4 +477,12 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* SlopFlow hands-free (double-tap Caps Lock): a lock where the record dot sits. */
+.slock {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  color: var(--s-accent);
 }

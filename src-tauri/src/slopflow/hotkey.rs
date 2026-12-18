@@ -20,9 +20,10 @@ use crate::transcription_coordinator::TranscriptionCoordinator;
 use slopflow_core::contracts::{HookVerdict, PttAction, PttConfig, PttInput};
 use slopflow_core::ptt::PttMachine;
 use slopflow_win::keyboard::{inject_caps_toggle, KeyboardHook, SessionWatcher, Watchdog};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 /// Binding id and label Handy's coordinator sees for Caps Lock dictation.
 const BINDING: &str = "transcribe";
@@ -46,20 +47,35 @@ struct Shared {
     machine: Mutex<PttMachine>,
     actions: mpsc::Sender<PttAction>,
     watchdog: OnceLock<Watchdog>,
+    app: AppHandle,
+    /// Last hands-free (double-tap latch) state sent to the overlay.
+    latched: AtomicBool,
 }
 
 impl Shared {
     /// Feed one input to the machine, queue its actions, keep the watchdog armed only while
     /// the machine needs it, and return what the hook must do with the event.
     fn feed(&self, input: PttInput) -> HookVerdict {
-        let (verdict, actions, needs_watchdog) = {
+        let (verdict, actions, needs_watchdog, latched) = {
             let mut machine = self
                 .machine
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             let (verdict, actions) = machine.on_input(input);
-            (verdict, actions, machine.needs_watchdog())
+            (
+                verdict,
+                actions,
+                machine.needs_watchdog(),
+                machine.is_latched(),
+            )
         };
+        if self.latched.swap(latched, Ordering::AcqRel) != latched {
+            log::info!(
+                "SlopFlow PTT: hands-free {}",
+                if latched { "on" } else { "off" }
+            );
+            let _ = self.app.emit("slopflow://hands-free", latched);
+        }
         if let Some(watchdog) = self.watchdog.get() {
             if needs_watchdog {
                 watchdog.arm();
@@ -81,6 +97,8 @@ pub fn start(app: &AppHandle, cfg: PttConfig) -> Option<PttRuntime> {
         machine: Mutex::new(PttMachine::new(cfg)),
         actions: tx,
         watchdog: OnceLock::new(),
+        app: app.clone(),
+        latched: AtomicBool::new(false),
     });
 
     let executor_app = app.clone();

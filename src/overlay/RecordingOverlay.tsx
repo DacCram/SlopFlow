@@ -80,6 +80,8 @@ const RecordingOverlay: React.FC = () => {
   // while overflowing, so the resting first line stays crisp flush under the pill.
   const [overflowing, setOverflowing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  // SlopFlow hands-free (double-tap Caps Lock): recording continues until the next tap.
+  const [handsFree, setHandsFree] = useState(false);
   const [noticeWidth, setNoticeWidth] = useState<number>();
   const noticeProbeRef = useRef<HTMLSpanElement>(null);
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout>>();
@@ -154,13 +156,20 @@ const RecordingOverlay: React.FC = () => {
         setCaptureReady(true);
       });
 
+      const unlistenHandsFree = await listen<boolean>(
+        "slopflow://hands-free",
+        (event) => setHandsFree(event.payload === true),
+      );
+
       const unlistenLevel = await listen<number[]>("mic-level", (event) => {
         const newLevels = event.payload as number[];
-        // Exponential smoothing across the 16 buckets, then take the first N
-        // bars for the shared waveform.
+        // Fast attack, slower release: a syllable shows on the next frame
+        // (~33 ms) while the bars still fall smoothly between words.
         const smoothed = smoothedLevelsRef.current.map((prev, i) => {
           const target = newLevels[i] || 0;
-          return prev * 0.7 + target * 0.3;
+          return target > prev
+            ? prev * 0.15 + target * 0.85
+            : prev * 0.6 + target * 0.4;
         });
         smoothedLevelsRef.current = smoothed;
         setLevels(smoothed.slice(0, WAVE_BARS));
@@ -209,6 +218,7 @@ const RecordingOverlay: React.FC = () => {
         unlistenHide();
         unlistenReady();
         unlistenLevel();
+        unlistenHandsFree();
         unlistenStream();
         unlistenPhase();
         unlistenModel();
@@ -315,7 +325,32 @@ const RecordingOverlay: React.FC = () => {
   const listeningRow = (showTimer: boolean, showCancel: boolean) => (
     <div className="sbase">
       <div className="sbase-l">
-        <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
+        {handsFree ? (
+          <svg
+            className="slock"
+            viewBox="0 0 16 16"
+            role="img"
+            aria-label={t("overlay.handsFree")}
+          >
+            <title>{t("overlay.handsFree")}</title>
+            <rect
+              x="3.5"
+              y="7"
+              width="9"
+              height="6.5"
+              rx="1.5"
+              fill="currentColor"
+            />
+            <path
+              d="M5.5 7 V5 a2.5 2.5 0 0 1 5 0 V7"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              fill="none"
+            />
+          </svg>
+        ) : (
+          <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
+        )}
       </div>
       {waveform}
       <div className="sbase-r">

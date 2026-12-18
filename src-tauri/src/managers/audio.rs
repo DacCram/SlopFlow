@@ -679,6 +679,10 @@ impl AudioRecordingManager {
     /// clamshell probe (an `ioreg` subprocess, ~10-20ms) when a clamshell
     /// microphone is actually configured.
     fn desired_microphone(&self, settings: &AppSettings) -> DesiredMicrophone {
+        // SlopFlow: a name chosen here is not the persisted pick, so a failed open never erases it.
+        if let Some(name) = crate::slopflow::mic::preferred_microphone(&self.app_handle, settings) {
+            return DesiredMicrophone::Clamshell(name);
+        }
         if let Some(clamshell_microphone) = &settings.clamshell_microphone {
             let clamshell_started = Instant::now();
             let is_clamshell = clamshell::is_clamshell().unwrap_or(false);
@@ -1045,6 +1049,7 @@ impl AudioRecordingManager {
 
         *open_flag = false;
         debug!("Microphone stream stopped");
+        crate::slopflow::mic::on_stream_closed(&self.app_handle);
     }
 
     /// Closes a microphone, first discarding any recording on it (its

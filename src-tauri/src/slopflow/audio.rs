@@ -98,7 +98,12 @@ pub fn last_ready_ms() -> Option<u32> {
 /// Silero threshold or hangover changed from an earlier preset: Handy reads those only when
 /// it builds the detector, so the caller must rebuild it ([`reload_vad`]).
 pub fn publish(settings: &SlopFlowSettings) -> bool {
-    let preset = *settings.mic.preset(settings.mic.active_profile);
+    publish_profile(settings, settings.mic.active_profile)
+}
+
+/// As [`publish`], for the profile of the device actually being opened (`mic::preferred_microphone`).
+pub fn publish_profile(settings: &SlopFlowSettings, profile: MicProfile) -> bool {
+    let preset = *settings.mic.preset(profile);
     let Ok(mut p) = PRESET.write() else {
         return false;
     };
@@ -106,8 +111,8 @@ pub fn publish(settings: &SlopFlowSettings) -> bool {
         old.vad.threshold != preset.vad.threshold || old.vad.hangover_ms != preset.vad.hangover_ms
     });
     *p = Some(preset);
-    if let Ok(mut profile) = PROFILE.write() {
-        *profile = Some(settings.mic.active_profile);
+    if let Ok(mut current) = PROFILE.write() {
+        *current = Some(profile);
     }
     changed
 }

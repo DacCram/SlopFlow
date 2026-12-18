@@ -84,6 +84,7 @@ pub fn slopflow_set_settings(
     if super::audio::publish(&settings) {
         super::audio::reload_vad(&app);
     }
+    super::audio_hold::ensure_lazy_close(&app);
     // Quality mode, VRAM cap, model choices or auto-gaming may have changed.
     let _ = super::modes::replan(&app);
     Ok(settings)

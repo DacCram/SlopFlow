@@ -129,6 +129,7 @@ pub fn replan(app: &AppHandle) -> Option<(ModePlan, Vec<ModeWarning>)> {
             }
         );
         apply_asr(app, &plan);
+        super::refine::sync(app);
         super::llm::plan_changed(app);
         let _ = app.emit(EVENT_MODE_CHANGED, &plan);
     }
@@ -210,7 +211,7 @@ fn apply_asr(app: &AppHandle, plan: &ModePlan) {
 /// Handy's registry id for a quality-mode ASR id. `slopflow.json` uses the catalogue's short id
 /// (`parakeet-unified-en-0.6b`, the Hugging Face repo name without `-gguf`); Handy's registry
 /// uses `<repository>/<default file>`. A registry or custom-model id passes through unchanged.
-fn registry_model_id(mm: &crate::managers::model::ModelManager, id: &str) -> String {
+pub(super) fn registry_model_id(mm: &crate::managers::model::ModelManager, id: &str) -> String {
     use crate::managers::model::ModelSource;
     if mm.get_model_info(id).is_some() {
         return id.to_string();
