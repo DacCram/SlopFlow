@@ -16,7 +16,7 @@
 //! that" spoken command) and hands the dictation to `learn` (history row + edit observer).
 
 use crate::clipboard::PasteOutcome;
-use crate::settings::{get_settings, write_settings, PasteMethod as HandyPasteMethod};
+use crate::settings::{get_settings, write_settings, AppSettings, PasteMethod as HandyPasteMethod};
 use tauri::AppHandle;
 
 #[cfg(windows)]
@@ -56,6 +56,70 @@ pub fn paste(text: String, app: AppHandle) -> Result<PasteOutcome, String> {
     result
 }
 
+/// Most a paste waits for the UIA password-field query. It normally answers in a few ms; a
+/// hung target app would otherwise stall the paste thread.
+#[cfg(windows)]
+const PASSWORD_CHECK_BUDGET_MS: u32 = 200;
+
+/// The foreground window now, with its password-field flag from a budgeted UIA query. When
+/// the query cannot answer in time, the press-time snapshot's flag stands in: the focus
+/// comparison in `decide_with` has already established it is the same target.
+#[cfg(windows)]
+fn foreground_now(press: &DictationContext) -> Option<slopflow_core::contracts::ForegroundInfo> {
+    let mut now = slopflow_win::focus::foreground_window_info()?;
+    now.is_password_focus = slopflow_win::uia::focused_is_password_within(PASSWORD_CHECK_BUDGET_MS)
+        .unwrap_or(press.is_password);
+    Some(now)
+}
+
+/// Handy's paste settings with the press target's app-profile overrides (one-line hook in
+/// `clipboard::paste`). A profile's paste method replaces a clipboard-chord method, which is
+/// what terminals need (Ctrl+Shift+V, Shift+Insert); a deliberate global choice of Direct,
+/// None or an external script is left alone. A profile can add a trailing space, never
+/// remove the user's own.
+pub fn with_profile_overrides(app: &AppHandle, mut settings: AppSettings) -> AppSettings {
+    let Some(profile) = press_profile(app) else {
+        return settings;
+    };
+    settings.append_trailing_space |= profile.trailing_space;
+    let chord = matches!(
+        settings.paste_method,
+        HandyPasteMethod::CtrlV | HandyPasteMethod::CtrlShiftV | HandyPasteMethod::ShiftInsert
+    );
+    if let (true, Some(method)) = (chord, profile.paste_method.and_then(handy_method)) {
+        if method != settings.paste_method {
+            log::debug!(
+                "SlopFlow: profile {} pastes with {method:?} instead of {:?}",
+                profile.id,
+                settings.paste_method
+            );
+            settings.paste_method = method;
+        }
+    }
+    settings
+}
+
+/// Handy's paste method for a profile's. `UiaValue` has none: `SetValue` would replace the
+/// whole field, so the global method stays.
+fn handy_method(m: slopflow_core::contracts::PasteMethod) -> Option<HandyPasteMethod> {
+    use slopflow_core::contracts::PasteMethod as M;
+    Some(match m {
+        M::CtrlV => HandyPasteMethod::CtrlV,
+        M::CtrlShiftV => HandyPasteMethod::CtrlShiftV,
+        M::ShiftInsert => HandyPasteMethod::ShiftInsert,
+        M::UnicodeTyping => HandyPasteMethod::Direct,
+        M::UiaValue => return None,
+    })
+}
+
+/// The app profile of the current dictation's press target.
+fn press_profile(app: &AppHandle) -> Option<slopflow_core::contracts::AppProfile> {
+    use tauri::Manager as _;
+    let ctx = super::pipeline::press_context()?;
+    let settings = app.try_state::<super::SlopFlowState>()?.settings();
+    super::pipeline::profile_for(&settings, &ctx)
+}
+
 /// The target and length of the last successful paste.
 #[cfg(windows)]
 static LAST_PASTE: std::sync::Mutex<Option<(u64, usize)>> = std::sync::Mutex::new(None);
@@ -63,12 +127,13 @@ static LAST_PASTE: std::sync::Mutex<Option<(u64, usize)>> = std::sync::Mutex::ne
 fn on_pasted(app: &AppHandle, text: &str) {
     #[cfg(windows)]
     {
-        let trailing = usize::from(get_settings(app).append_trailing_space);
+        let trailing =
+            usize::from(with_profile_overrides(app, get_settings(app)).append_trailing_space);
         let chars = text.chars().filter(|&c| c != '\r').count() + trailing;
         let hwnd = super::pipeline::press_context()
             .map(|c| c.hwnd)
             .filter(|&h| h != 0)
-            .or_else(|| slopflow_win::focus::foreground_info().map(|f| f.hwnd));
+            .or_else(|| slopflow_win::focus::foreground_window_info().map(|f| f.hwnd));
         if let (Some(hwnd), Ok(mut last)) = (hwnd, LAST_PASTE.lock()) {
             *last = Some((hwnd, chars));
         }
@@ -88,7 +153,8 @@ pub fn target_accepts_keys(app: &AppHandle) -> bool {
 pub fn last_paste_chars_in_target(app: &AppHandle) -> Option<usize> {
     const MAX_SCRATCH_CHARS: usize = 4000;
     let (hwnd, chars) = LAST_PASTE.lock().ok()?.take()?;
-    let now = slopflow_win::focus::foreground_info()?;
+    let press = super::pipeline::press_context().unwrap_or_default();
+    let now = foreground_now(&press)?;
     let ok = now.hwnd == hwnd && !now.is_password_focus && target_accepts_keys(app);
     (ok && chars <= MAX_SCRATCH_CHARS).then_some(chars)
 }
@@ -107,8 +173,8 @@ fn withhold_reason(app: &AppHandle, text: &str) -> Option<WithholdReason> {
         .try_state::<super::SlopFlowState>()
         .map(|s| s.settings().paste.verify_focus)
         .unwrap_or(true);
-    let now = slopflow_win::focus::foreground_info()?;
     let mut press: DictationContext = super::pipeline::press_context().unwrap_or_default();
+    let now = foreground_now(&press)?;
     if !verify_focus {
         // hwnd 0 = "unknown press target": decide() then skips the focus comparison.
         press.hwnd = 0;

@@ -33,10 +33,10 @@ Lead glue in `src-tauri/src/slopflow/` (each Handy file has only one-line hooks)
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | `mod.rs`         | loads `slopflow.json`, publishes the audio preset, starts hotkey, modes and the LLM reaper, forces `reliable_paste` + `lazy_stream_close`                                                                                                | `lib.rs`: `mod slopflow;`, `init`, `start`, `wrap_invoke_handler`     |
 | `hotkey.rs`      | Caps Lock `KeyboardHook` + `PttMachine` + auto-repeat watchdog + Win+L cancel → `TranscriptionCoordinator::send_input`                                                                                                                   | —                                                                     |
-| `audio.rs`       | per-frame `StreamConditioner` in the capture sink; Silero threshold + hangover from the preset; dead-air rejection                                                                                                                       | `sink.rs` (field + 1 call), `managers/audio.rs` (2), `actions.rs` (1) |
+| `audio.rs`       | per-frame `StreamConditioner` in the capture sink; Silero threshold + hangover from the preset (VAD rebuilt on change); dead-air rejection; HFP ready cue waits for real PCM                                                             | `sink.rs` (field + 1 call), `managers/audio.rs` (2), `actions.rs` (2) |
 | `audio_hold.rs`  | idle stream hold: AirPods Smart Session Hold (`idleGraceMs`), Instant Release (0), other mics 5 s                                                                                                                                        | `managers/audio.rs` `schedule_lazy_close`                             |
 | `pipeline.rs`    | press-time context (UIA, budgeted thread) + LLM pre-warm, app profile, spoken commands/snippets ("scratch that", "undo that"), dictionary, cleanup engine with learned few-shots; falls back to Handy on any error                       | `actions.rs`: `begin_session`, `pipeline::process`                    |
-| `paste_guard.rs` | withholds paste on focus change / password field / elevated target (`slopflow://withheld`), records the last paste for "scratch that", hands off to learning                                                                             | `actions.rs`: replaces `utils::paste`                                 |
+| `paste_guard.rs` | withholds paste on focus change / password field / elevated target (`slopflow://withheld`), per-app paste method + trailing space, records the last paste for "scratch that", hands off to learning                                      | `actions.rs`: replaces `utils::paste`; `clipboard::paste` (1)         |
 | `learn.rs`       | `slopflow.db` row after each paste (never for sensitive contexts), post-paste UIA edit observer → verified text + confusion pairs, retention                                                                                             | —                                                                     |
 | `modes.rs`       | resolves the `ModePlan` (settings + NVML/DXGI VRAM + auto-Gaming poller), switches Handy's ASR model/accelerator to it (downloads the model first if needed), emits `slopflow://mode-changed` (D-18)                                     | — (calls `commands::models::switch_active_model`)                     |
 | `llm.rs`         | supervised loopback `llama-server` for Polished cleanup: catalogue model per plan, pre-warm at press, 1.5 s wait then deterministic fallback, idle unload, kill-on-close job, `LLAMA_API_KEY` env; verified downloads of runtime + model | —                                                                     |
@@ -53,10 +53,12 @@ Fixed after the first smoke runs of the integrated release build (2026-12-18):
 
 Still open in Phase 1:
 
-- [ ] Overlay "Connecting mic…" (first non-zero PCM) and the ready chime from `MicSession`; `slopflow://level` meter; `slopflow_record_test`.
-- [ ] Paste/Copy Last Transcript tray items; Direct (Unicode typing) fallback; profile `pasteMethod`/`trailingSpace` overrides.
-- [ ] Reload the VAD after a mic-profile change (`rm.update_vad_backend`) so a new Silero threshold applies without restarting.
-- [ ] `paste_guard` calls `foreground_info()` (UIA `IsPassword`) on the paste thread without a budget; a hung target can stall that paste.
+- [x] Mic readiness on AirPods HFP: Handy's "recording ready" cue (overlay arming → ready, start chime) now waits for the first non-zero PCM, capped at 4 s (`audio::wait_for_live_mic`, one-line hook in `actions.rs`). Diagnostics report the measured start → live time (`mic.lastReadyMs`).
+- [x] Per-app paste overrides: a profile's paste method replaces a clipboard-chord method (terminals: Ctrl+Shift+V / Shift+Insert) and a profile can add a trailing space (`paste_guard::with_profile_overrides`, one-line hook in `clipboard::paste`).
+- [x] A mic-profile change rebuilds Handy's VAD (`audio::reload_vad`, retried until idle) so the new Silero threshold and hangover apply without a restart.
+- [x] The paste guard's UIA password-field query runs with a 200 ms budget (`uia::focused_is_password_within`, one worker at a time); on timeout the press-time flag stands in.
+- [ ] `slopflow://level` meter and `slopflow_record_test` for the settings page (Handy's overlay already shows live levels during dictation).
+- [ ] Paste/Copy Last Transcript tray items; Direct (Unicode typing) fallback when a clipboard paste fails.
 - [ ] Measure the conditioning benefit (on vs off) on the real AirPods corpus; it is on globally today.
 
 ### Phase 2 — context, dictionary, learning, profiles (integrated)
@@ -86,7 +88,8 @@ P2-A `core::context` + `core::dictionary` + `win::uia::capture_context`; P2-B `c
 Synthetic key events are tagged as injected and ignored by the hook, so the PTT path cannot be driven by automation.
 
 - Hold Caps Lock: dictation starts, LED never toggles; taps under 180 ms do nothing; Shift+Caps toggles real Caps Lock; Win+L mid-hold cancels.
-- AirPods Pro: `cargo run -p slopflow-win --example list_mics` (HFP endpoint detected), first-dictation handshake time, Smart Session Hold vs Instant Release.
+- AirPods Pro: `cargo run -p slopflow-win --example list_mics` (HFP endpoint detected); on a cold first dictation the overlay pulses (arming) until the mic is live, then the start chime plays, and SlopFlow → Diagnostics shows the measured time; Smart Session Hold vs Instant Release.
+- A terminal (Windows Terminal, cmd) pastes with Ctrl+Shift+V / Shift+Insert; chat and docs apps get a trailing space.
 - Win+V history never shows a dictation; switching windows during processing withholds the paste; password fields and elevated apps withhold.
 - "scratch that" removes the previous dictation; "undo that" sends Ctrl+Z; both do nothing in another window.
 - Polished cleanup after downloading the model (first dictation after idle loads the model, ~1 s warm and up to ~14 s from a cold disk; later ones add ~40–140 ms).

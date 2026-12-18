@@ -81,7 +81,9 @@ pub fn slopflow_set_settings(
         .settings
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = settings.clone();
-    super::audio::publish(&settings);
+    if super::audio::publish(&settings) {
+        super::audio::reload_vad(&app);
+    }
     // Quality mode, VRAM cap, model choices or auto-gaming may have changed.
     let _ = super::modes::replan(&app);
     Ok(settings)
@@ -105,6 +107,7 @@ pub fn slopflow_get_diagnostics(app: AppHandle, state: State<'_, SlopFlowState>)
         vram: super::modes::vram_snapshot(),
         mic: MicStatus {
             profile: settings.mic.active_profile,
+            last_ready_ms: super::audio::last_ready_ms(),
             ..Default::default()
         },
         llm_running: super::llm::is_running(),

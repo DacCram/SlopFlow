@@ -96,7 +96,8 @@ pub fn init(app: &tauri::App) {
             SlopFlowSettings::default()
         }
     };
-    audio::publish(&settings);
+    // First publish: nothing to rebuild yet (Handy builds the VAD on first use).
+    let _ = audio::publish(&settings);
     app.manage(SlopFlowState {
         paths,
         settings: Mutex::new(settings),

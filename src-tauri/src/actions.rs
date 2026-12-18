@@ -633,6 +633,7 @@ impl ShortcutAction for TranscribeAction {
                         debug!("Microphone readiness wait ended without receiving samples");
                         return;
                     }
+                    crate::slopflow::audio::wait_for_live_mic();
 
                     // Development-only preview hook for evaluating the brief
                     // arming animation on hardware that normally starts too fast

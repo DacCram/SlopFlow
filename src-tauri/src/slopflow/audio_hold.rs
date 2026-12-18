@@ -9,8 +9,8 @@
 //! Wired/generic mics keep a short fixed hold. `managers/audio.rs` calls [`idle_timeout`]
 //! where it used to sleep for its constant.
 //!
-//! Still to wire (needs a per-frame hook in Handy's `CaptureSink`): the first-non-zero-PCM
-//! readiness overlay and chime from `slopflow_core::session::MicSession`.
+//! The first-non-zero-PCM readiness cue (overlay arming state and start chime) lives in
+//! `audio::wait_for_live_mic`, on Handy's own readiness thread.
 
 use super::SlopFlowState;
 use crate::settings::{get_settings, write_settings};

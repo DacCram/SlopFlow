@@ -31,6 +31,10 @@ static PRESS: Mutex<Option<(u64, DictationContext)>> = Mutex::new(None);
 /// What [`process`] produced for the current session, for `learn` after the paste.
 static CURRENT: Mutex<Option<Processed>> = Mutex::new(None);
 
+/// Budget for the password-field query when the full context capture is off or busy.
+#[cfg(windows)]
+const PASSWORD_FALLBACK_BUDGET_MS: u32 = 150;
+
 /// UIA budget when the settings give none.
 #[cfg(windows)]
 const DEFAULT_CAPTURE_BUDGET_MS: u32 = 120;
@@ -143,7 +147,11 @@ fn capture_press_context(settings: Option<&SlopFlowSettings>) -> Option<Dictatio
     let raw = match raw {
         Some(raw) => raw,
         None => {
-            let fg = slopflow_win::focus::foreground_info()?;
+            // Budgeted like the capture itself: UIA blocks on a hung app.
+            let mut fg = slopflow_win::focus::foreground_window_info()?;
+            fg.is_password_focus =
+                slopflow_win::uia::focused_is_password_within(PASSWORD_FALLBACK_BUDGET_MS)
+                    .unwrap_or(false);
             context::RawContext {
                 hwnd: fg.hwnd,
                 focus_hwnd: fg.focus_hwnd,

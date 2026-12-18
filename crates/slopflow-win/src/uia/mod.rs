@@ -219,6 +219,38 @@ fn run_with_budget<T: Default + Clone + Send + 'static>(
     out
 }
 
+/// True while a password-focus worker is still running (possibly hung on an unresponsive app).
+static PASSWORD_BUSY: AtomicBool = AtomicBool::new(false);
+
+/// Clears [`PASSWORD_BUSY`] when dropped.
+struct PasswordBusyGuard;
+
+impl Drop for PasswordBusyGuard {
+    fn drop(&mut self) {
+        PASSWORD_BUSY.store(false, Ordering::Release);
+    }
+}
+
+/// [`focused_is_password`] with a time budget: UIA blocks while the focused app is hung, and
+/// callers on the paste path must not. `None` when UIA is unavailable, the budget ran out, or
+/// an earlier query is still stuck (at most one worker thread at a time).
+pub fn focused_is_password_within(budget_ms: u32) -> Option<bool> {
+    if PASSWORD_BUSY.swap(true, Ordering::AcqRel) {
+        log::debug!("uia password check skipped: previous worker still running");
+        return None;
+    }
+    let guard = PasswordBusyGuard;
+    let (answer, finished) = run_with_budget::<Option<bool>>(budget_ms, move |p| {
+        let _guard = guard;
+        let v = focused_is_password();
+        p.update(|r| *r = v);
+    });
+    if !finished {
+        log::debug!("uia password check hit its {budget_ms} ms budget");
+    }
+    answer
+}
+
 /// True while a capture worker is still running (possibly hung on an unresponsive app).
 static CAPTURE_BUSY: AtomicBool = AtomicBool::new(false);
 
@@ -440,6 +472,17 @@ mod tests {
     }
 
     /// Reads the live desktop focus; run manually.
+    #[test]
+    fn password_check_never_runs_two_workers() {
+        // Simulate a worker still stuck on a hung app: the next query returns at once.
+        PASSWORD_BUSY.store(true, Ordering::Release);
+        let t = std::time::Instant::now();
+        assert_eq!(focused_is_password_within(5_000), None);
+        assert!(t.elapsed() < Duration::from_millis(500));
+        drop(PasswordBusyGuard);
+        assert!(!PASSWORD_BUSY.load(Ordering::Acquire));
+    }
+
     #[test]
     #[ignore = "queries the live focused element"]
     fn manual_capture_context() {
