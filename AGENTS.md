@@ -30,10 +30,10 @@ crates/slopflow-core/         # pure Rust, no OS/Tauri/GPU deps; all SlopFlow lo
   src/paths.rs                # FROZEN directory layout
   src/{ptt,audio,session,modes,cleanup,paste,profiles,learning,text,eval}.rs  # module boundaries
 crates/slopflow-win/          # Windows platform layer (#[cfg(windows)]; empty elsewhere)
-src-tauri/src/slopflow/       # thin Tauri glue (NOT yet wired into lib.rs — work package P1-0)
-src/slopflow/                 # (planned) SlopFlow React views + types.ts
-trainer/                      # (planned, P3-B) isolated Python LoRA runner; never needed at dictation runtime
-scripts/bench/                # (planned, P0-A/B) reproducible ASR + cleanup-LLM benchmarks
+src-tauri/src/slopflow/       # thin Tauri glue (wired: hotkey, audio, pipeline, paste_guard, learn, modes, llm, training)
+src/slopflow/                 # SlopFlow React views (settings, diagnostics, history & learning, profiles) + types.ts
+trainer/                      # isolated Python QLoRA runner (P3-B); never needed at dictation runtime
+scripts/bench/                # reproducible ASR (asr/) + cleanup-LLM (llm/) benchmarks; scripts/package-portable.ps1
 docs/                         # DECISIONS, BENCHMARKS, PROGRESS, HANDY_AUDIT
 ```
 
@@ -93,7 +93,10 @@ may run anywhere.
 | `win::uia`                     | P1-D / P2-A | `set_focused_value`; `capture_context(budget_ms) -> DictationContext`, `read_focused_text(max)`                                                                                                                                           |
 | `core::profiles`               | P2-C        | `builtin_profiles()`, `match_profile(&[AppProfile], &ForegroundInfo)`, `categorize`                                                                                                                                                       |
 | `core::learning`               | P2-B        | `diff`, `classifier`, `store::LearningStore` (SQLite `slopflow.db`), `retrieval::{few_shots, glossary}`                                                                                                                                   |
-| `core::eval`                   | P3-A/B      | `wer`, `compute(&[EvalSample]) -> EvalMetrics`, `gate(active, candidate) -> GateDecision`                                                                                                                                                 |
+| `core::eval`                   | P3-A/B      | `wer`, `compute(&[EvalSample]) -> EvalMetrics`, `gate(active, candidate, &GateConfig) -> GateDecision`, `split_holdout`, `samples_from_records`                                                                                           |
+| `core::cleanup::catalog`       | lead        | `catalog::{model(id), MODELS, Runtime::{Cuda,Vulkan}.assets(), server_args(), spec_args(), LLAMA_CPP_TAG}` (pinned URLs + SHA-256)                                                                                                        |
+| `core::training`               | P3-B        | `Registry::{load, save, add, promote, rollback, active}`, `TrainCommandBuilder` (argv for the Python trainer)                                                                                                                             |
+| `win::process`                 | lead        | `kill_on_exit(pid)` (kill-on-close job object for helper processes)                                                                                                                                                                       |
 
 ### IPC (Tauri commands / events) — frozen names
 
@@ -102,6 +105,15 @@ Commands: `slopflow_get_settings`, `slopflow_set_settings`, `slopflow_get_diagno
 `slopflow_record_test`, `slopflow_learning_*` (P2), `slopflow_train_*` (P3).
 Events: `slopflow://overlay-state` (`OverlayState`), `slopflow://level` (`LevelMeter`),
 `slopflow://mode-changed` (`ModePlan`), `slopflow://withheld` (`{text, reason}`).
+
+Implemented today (`src-tauri/src/slopflow/commands.rs`; TS wrappers in `src/slopflow/api.ts`):
+`slopflow_get_settings`, `slopflow_set_settings` (re-plans the mode), `slopflow_get_diagnostics`,
+`slopflow_list_mics`, `slopflow_set_mic_profile`, `slopflow_set_quality_mode` (→ `ModePlan`),
+`slopflow_llm_status`, `slopflow_llm_download({modelId?})` (progress on `slopflow://llm-download`),
+`slopflow_builtin_profiles`, `slopflow_learning_{list_dictations,verify,list_confusions,
+approve_confusion,delete_confusion,purge,export}`, `slopflow_train_{status,promote,rollback}`.
+Not yet implemented: `slopflow_record_test`, the `slopflow://level` and `slopflow://overlay-state`
+events.
 
 ## Coding conventions
 

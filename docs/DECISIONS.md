@@ -174,3 +174,27 @@ Priority 1: QLoRA on the cleanup LLM (8 GB VRAM fits 0.6–4 B with 4-bit base),
 Priority 2: ASR adaptation only where the runtime supports it; `transcribe-cpp` GGUF LoRA support is
 unverified — if absent, document and keep ASR personalisation to the fast loop (few-shot +
 confusion store). Mandatory 15–20 % hold-out regression gate with 1-click rollback.
+
+## D-17 SlopFlow pages keep English copy in `src/slopflow/copy.ts` — DECIDED
+
+The SlopFlow-only pages (settings, diagnostics, history & learning, app profiles) take their text
+from `src/slopflow/copy.ts` as English literals, not from the 28 locale files. They are personal
+tooling for one English-speaking user, the strings change often, and machine-translating them into
+27 languages would add noise without readers. Handy's own UI stays fully translated, and every
+Handy string that said "Handy" now says "SlopFlow" in all locales (P3-C). If the SlopFlow pages are
+ever shared, move `copy.ts` into `translation.json` under `slopflow.*` and run
+`bun run check:translations`.
+
+## D-18 The quality mode owns the ASR model; the cleanup LLM is pre-warmed at key press — DECIDED
+
+`src-tauri/src/slopflow/modes.rs` resolves the plan (`core::modes::resolve`) at start-up, on every
+settings save and on auto-Gaming transitions, and makes Handy's `selected_model` and
+`transcribe_accelerator` match it. If the plan's model isn't downloaded yet, it starts Handy's
+download and keeps the current model until the download finishes. Choosing a model on Handy's
+Models page therefore lasts only until the next plan change; pick ASR models per mode in
+`slopflow.json` (`quality.balancedAsr`/`maxAsr`/`gamingAsr`).
+
+The cleanup `llama-server` starts when Polished is the effective level at key press, so it loads while
+the user talks (S1-mini loads in ~1 s). A dictation waits at most 1.5 s for a server that is still
+loading, then uses deterministic cleanup. The server is stopped after `llmIdleUnloadS` (600 s), when
+the plan drops it (Gaming) and, through a kill-on-close job object, whenever SlopFlow exits.
