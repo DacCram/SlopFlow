@@ -19,3 +19,6 @@
 //! Status: Phase 0 skeleton only. Not yet compiled on Windows (see docs/PROGRESS.md).
 
 #![cfg_attr(not(windows), allow(unused))]
+
+#[cfg(windows)]
+pub mod keyboard;
