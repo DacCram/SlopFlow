@@ -16,6 +16,8 @@ pub mod settings;
 // --- Module boundaries (implemented by the work packages in docs/PROGRESS.md) ---
 pub mod audio;
 pub mod cleanup;
+pub mod context;
+pub mod dictionary;
 pub mod eval;
 pub mod learning;
 pub mod modes;
@@ -23,6 +25,7 @@ pub mod paste;
 pub mod profiles;
 pub mod ptt;
 pub mod session;
+pub mod spoken;
 pub mod text;
 
 pub use contracts::*;
