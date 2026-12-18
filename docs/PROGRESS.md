@@ -5,11 +5,11 @@ Any orchestrator (Claude Code, Antigravity) can resume from "Next actions" below
 
 ## Branches
 
-| Branch                                     | Where                     | State                                                                                                           |
-| ------------------------------------------ | ------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `main` (origin)                            | GitHub                    | Phase 0 (`ae1c5bd`): native baseline, both benches, D-10. Phases 1–3 merge in after the on-device checks below. |
-| `claude/laughing-rubin-ft8sf5` (Phase 0)   | `C:\dev\SlopFlow`         | Same commit as `main`; pushed.                                                                                  |
-| `slopflow/phase-1` (Phases 0–3 integrated) | `C:\dev\sf-p1` (worktree) | Phase 0 merged in; all work packages merged; lead glue wired. Crates and native `src-tauri` checks green.       |
+| Branch                                     | Where                     | State                                                                                                         |
+| ------------------------------------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `main` (origin)                            | GitHub                    | Phases 0–3 (fast-forwarded from `slopflow/phase-1` after the final audit). On-device checks below still open. |
+| `claude/laughing-rubin-ft8sf5` (Phase 0)   | `C:\dev\SlopFlow`         | Phase 0 only (`ae1c5bd`); pushed. Superseded by `main`.                                                       |
+| `slopflow/phase-1` (Phases 0–3 integrated) | `C:\dev\sf-p1` (worktree) | Same commit as `main`; pushed. Continue work here or on a new branch from `main`.                             |
 
 All worker worktrees and `worktree-agent-*` branches were merged and removed.
 
@@ -77,7 +77,7 @@ P2-A `core::context` + `core::dictionary` + `win::uia::capture_context`; P2-B `c
 ## Next actions (in order)
 
 1. The user's on-device checks below, starting with Caps Lock push-to-talk and a first Polished dictation (SlopFlow → Settings → Cleanup → Download, about 0.9 GB for S1-mini plus the llama.cpp CUDA build).
-2. Merge `slopflow/phase-1` to `main` and push once those pass.
+2. Fix whatever those checks turn up on a branch from `main`, one slice at a time.
 3. Record a real AirPods corpus (50+ dictations) and re-run the ASR bench columns, the VAD sweep and the eval harness on it.
 4. Remaining Phase 1 items above; first on-device training run (Phase 3).
 
