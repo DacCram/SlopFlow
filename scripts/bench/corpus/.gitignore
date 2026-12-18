@@ -1,0 +1,4 @@
+# audio and anything generated stays out of git
+*.wav
+*.flac
+*.tar.gz
