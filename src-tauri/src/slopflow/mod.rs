@@ -104,23 +104,43 @@ pub fn init(app: &tauri::App) {
     });
 }
 
-/// SlopFlow dictates English only. With Handy's default "auto", multilingual models (Cohere,
-/// Whisper) guess the language per clip and turn short or quiet clips into Chinese or Russian;
-/// pinning `selected_language` makes every model run with a fixed English plan
-/// (`language_detection::policy::plan`). Re-applied at every start, so a stray pick in the
-/// language menu never sticks.
-fn force_english(app: &AppHandle) {
+/// SlopFlow is a single-user Windows app: these Handy settings are fixed at every start, so a
+/// stray pick in a menu never sticks.
+///
+/// * English only. With Handy's default "auto", multilingual models (Cohere, Whisper) guess
+///   the language per clip and turned short or quiet clips into Chinese; pinning
+///   `selected_language` gives every model a fixed English plan
+///   (`language_detection::policy::plan`).
+/// * Ready on the first press: the speech model is never unloaded for idleness, and keyboard
+///   injection and Handy's shortcuts start now instead of after onboarding's permission step
+///   (Windows needs no permission; before this, Caps Lock dictation could run before them and
+///   fail to paste with "Enigo state not initialized").
+/// * No onboarding: the defaults are already chosen.
+fn personal_setup(app: &AppHandle) {
+    use crate::settings::ModelUnloadTimeout;
     let mut s = crate::settings::get_settings(app);
-    if s.selected_language == "en" && s.spoken_languages == ["en"] {
-        return;
+    let done = s.selected_language == "en"
+        && s.spoken_languages == ["en"]
+        && matches!(s.model_unload_timeout, ModelUnloadTimeout::Never)
+        && s.onboarding_completed;
+    if !done {
+        log::info!(
+            "SlopFlow: personal setup (language {:?} -> en, model unload {:?} -> never)",
+            s.selected_language,
+            s.model_unload_timeout
+        );
+        s.selected_language = "en".to_string();
+        s.spoken_languages = vec!["en".to_string()];
+        s.model_unload_timeout = ModelUnloadTimeout::Never;
+        s.onboarding_completed = true;
+        crate::settings::write_settings(app, s);
     }
-    log::info!(
-        "SlopFlow: transcription language {:?} -> \"en\" (English only)",
-        s.selected_language
-    );
-    s.selected_language = "en".to_string();
-    s.spoken_languages = vec!["en".to_string()];
-    crate::settings::write_settings(app, s);
+    if cfg!(windows) {
+        if let Err(e) = crate::commands::initialize_enigo(app.clone()) {
+            log::warn!("SlopFlow: keyboard injection unavailable at start: {e}");
+        }
+        let _ = crate::commands::initialize_shortcuts(app.clone());
+    }
 }
 
 /// Live SlopFlow subsystems started by [`start`]. Dropping it uninstalls the hooks.
@@ -150,7 +170,7 @@ pub fn start(app: &AppHandle) {
     #[cfg_attr(not(windows), allow(unused_mut))]
     let mut runtime = SlopFlowRuntime::default();
     let settings = app.state::<SlopFlowState>().settings();
-    force_english(app);
+    personal_setup(app);
     paste_guard::ensure_reliable_paste(app, settings.paste.exclude_from_clipboard_history);
     audio_hold::ensure_lazy_close(app);
     #[cfg(windows)]

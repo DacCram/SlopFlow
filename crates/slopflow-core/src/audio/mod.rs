@@ -15,6 +15,7 @@
 pub mod conditioning;
 pub mod hfp_sim;
 pub mod meter;
+pub mod mic_choice;
 pub mod preroll;
 pub mod stream;
 pub mod vad_gate;

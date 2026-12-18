@@ -267,9 +267,39 @@ fn resolve_self_corrections(toks: &mut Vec<String>) {
 
 // --- fillers ---------------------------------------------------------------------------------
 
-const FILLERS: &[&str] = &[
-    "um", "umm", "uh", "uhh", "uhm", "erm", "er", "hmm", "hm", "mmm", "mm",
-];
+/// Hesitation sounds, in any stretched spelling ASR produces: um/umm/ummm, uh/uhh/uhm,
+/// er/err/erm/errm, ah/ahh/ahm, eh, hm/hmm, mm/mmm.
+fn is_filler(word: &str) -> bool {
+    fn shape(w: &str, first: char, rest: &[char], tail: &[char]) -> bool {
+        let mut it = w.chars().peekable();
+        let mut n = 0;
+        while it.peek() == Some(&first) {
+            it.next();
+            n += 1;
+        }
+        if n == 0 {
+            return false;
+        }
+        let mut body = 0;
+        while it.peek().is_some_and(|c| rest.contains(c)) {
+            it.next();
+            body += 1;
+        }
+        if body == 0 {
+            return false;
+        }
+        it.all(|c| tail.contains(&c))
+    }
+    if word.is_empty() || !word.chars().all(|c| c.is_ascii_lowercase()) {
+        return false;
+    }
+    shape(word, 'u', &['h', 'm'], &['m'])
+        || shape(word, 'e', &['r'], &['m'])
+        || shape(word, 'a', &['h'], &['m'])
+        || shape(word, 'e', &['h'], &[])
+        || shape(word, 'h', &['m'], &[])
+        || (word.len() >= 2 && word.chars().all(|c| c == 'm'))
+}
 
 fn carry_terminal(toks: &mut [String], idx_prev: Option<usize>, removed: &str) {
     let tr = trailing(removed);
@@ -289,7 +319,9 @@ fn remove_fillers(toks: &mut Vec<String>) {
     let mut i = 0;
     while i < toks.len() {
         let c = core(&toks[i]);
-        if FILLERS.contains(&c.as_str()) {
+        // "to err" is the verb, not a hesitation.
+        let verb_err = c == "err" && i > 0 && core(&toks[i - 1]) == "to";
+        if is_filler(&c) && !verb_err {
             let removed = toks.remove(i);
             carry_terminal(toks, i.checked_sub(1), &removed);
             continue;
@@ -657,6 +689,27 @@ mod tests {
             "So I think we should go."
         );
         assert_eq!(clean("well, um, that works", false), "Well, that works.");
+        assert_eq!(
+            clean("erm so err I was ummm going to ahh say", false),
+            "So I was going to say."
+        );
+        assert_eq!(clean("Uhh, hmm, eh, call Sam", false), "Call Sam.");
+    }
+
+    #[test]
+    fn filler_shapes_do_not_eat_words() {
+        for w in [
+            "um", "ummm", "uhm", "uh", "er", "err", "errm", "ah", "ahh", "eh", "hmm", "mm",
+        ] {
+            assert!(super::is_filler(w), "{w}");
+        }
+        for w in [
+            "a", "am", "art", "era", "ear", "umbrella", "hum", "ham", "her", "uber", "aha", "huh",
+            "m", "e", "u", "ahead", "erase", "emm a",
+        ] {
+            assert!(!super::is_filler(w), "{w}");
+        }
+        assert_eq!(clean("to err is human", false), "To err is human.");
     }
 
     #[test]

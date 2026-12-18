@@ -33,10 +33,18 @@ struct Withheld {
 }
 
 /// Drop-in replacement for `utils::paste` (same signature and outcomes).
+///
+/// Never leaves the user without their text: whenever the paste is withheld (except for a
+/// password field) or fails, the transcript is put on the clipboard so Ctrl+V works.
 pub fn paste(text: String, app: AppHandle) -> Result<PasteOutcome, String> {
     #[cfg(windows)]
     if let Some(reason) = withhold_reason(&app, &text) {
-        log::warn!("SlopFlow: paste withheld ({reason:?}); transcript kept in History");
+        if reason == WithholdReason::PasswordField {
+            log::warn!("SlopFlow: paste withheld (password field); transcript kept in History");
+        } else {
+            log::warn!("SlopFlow: paste withheld ({reason:?}); transcript copied to the clipboard");
+            copy_fallback(&app, &text);
+        }
         let _ = app.emit(
             "slopflow://withheld",
             Withheld {
@@ -50,10 +58,38 @@ pub fn paste(text: String, app: AppHandle) -> Result<PasteOutcome, String> {
         };
     }
     let result = crate::clipboard::paste(text.clone(), app.clone());
-    if matches!(result, Ok(PasteOutcome::Pasted)) {
-        on_pasted(&app, &text);
+    match &result {
+        Ok(PasteOutcome::Pasted) => on_pasted(&app, &text),
+        Ok(_) => copy_fallback(&app, &text),
+        Err(e) => {
+            log::warn!("SlopFlow: paste failed ({e}); transcript copied to the clipboard");
+            copy_fallback(&app, &text);
+        }
     }
     result
+}
+
+/// Put the transcript on the clipboard after a paste that did not happen.
+fn copy_fallback(app: &AppHandle, text: &str) {
+    if text.trim().is_empty() {
+        return;
+    }
+    if let Err(e) = crate::clipboard::write_text_to_clipboard(app, text) {
+        log::warn!("SlopFlow: could not copy the transcript to the clipboard either: {e}");
+    }
+}
+
+/// SlopFlow's `paste.restore_clipboard = false` leaves every transcript on the clipboard
+/// (Handy's `CopyToClipboard`), so a paste that went nowhere is one Ctrl+V away.
+fn with_clipboard_policy(app: &AppHandle, mut settings: AppSettings) -> AppSettings {
+    use tauri::Manager as _;
+    let keep = app
+        .try_state::<super::SlopFlowState>()
+        .is_some_and(|s| !s.settings().paste.restore_clipboard);
+    if keep {
+        settings.clipboard_handling = crate::settings::ClipboardHandling::CopyToClipboard;
+    }
+    settings
 }
 
 /// Most a paste waits for the UIA password-field query. It normally answers in a few ms; a
@@ -77,7 +113,8 @@ fn foreground_now(press: &DictationContext) -> Option<slopflow_core::contracts::
 /// what terminals need (Ctrl+Shift+V, Shift+Insert); a deliberate global choice of Direct,
 /// None or an external script is left alone. A profile can add a trailing space, never
 /// remove the user's own.
-pub fn with_profile_overrides(app: &AppHandle, mut settings: AppSettings) -> AppSettings {
+pub fn with_profile_overrides(app: &AppHandle, settings: AppSettings) -> AppSettings {
+    let mut settings = with_clipboard_policy(app, settings);
     let Some(profile) = press_profile(app) else {
         return settings;
     };
@@ -169,9 +206,15 @@ fn withhold_reason(app: &AppHandle, text: &str) -> Option<WithholdReason> {
     ) {
         return None;
     }
+    // Focus moving during a dictation (e.g. the user clicked into the field they meant)
+    // pastes where focus is now, unless the user asked to verify it. The password and
+    // elevation checks below still apply to the new target.
     let verify_focus = app
         .try_state::<super::SlopFlowState>()
-        .map(|s| s.settings().paste.verify_focus)
+        .map(|s| {
+            let p = &s.settings().paste;
+            p.verify_focus && !p.paste_into_new_focus
+        })
         .unwrap_or(true);
     let mut press: DictationContext = super::pipeline::press_context().unwrap_or_default();
     let now = foreground_now(&press)?;
