@@ -26,7 +26,8 @@ dist-ssr
 *.sln
 *.sw?
 
-.claude/
+.claude/*
+!.claude/agents/
 
 /target/
 recording_*
