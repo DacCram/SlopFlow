@@ -1,0 +1,218 @@
+{
+ "meta": {
+  "timestamp": "2026-12-18T02:06:13",
+  "commit": "491d8da933660baa08bc9e2124d9621a9a013ade",
+  "driver": "621.47, NVIDIA GeForce RTX 4060",
+  "transcribe_cpp": "0.6.0",
+  "binary": "C:\\dev\\SlopFlow\\src-tauri\\target\\debug\\handy.exe",
+  "binary_mtime": "2026-12-18T02:01:08",
+  "devices": [
+   {
+    "index": 0,
+    "kind": "vulkan",
+    "name": "NVIDIA GeForce RTX 4060",
+    "vram_mb": 8171
+   },
+   {
+    "index": 1,
+    "kind": "cpu",
+    "name": "AMD Ryzen 7 5700X 8-Core Processor             ",
+    "vram_mb": 32657
+   }
+  ],
+  "vulkan_gpu_device": {
+   "index": 0,
+   "kind": "vulkan",
+   "name": "NVIDIA GeForce RTX 4060",
+   "vram_mb": 8171
+  },
+  "quick": true,
+  "models": [
+   "parakeet-unified-en-0.6b",
+   "cohere-transcribe-2.0-nano"
+  ],
+  "settings_overrides": {
+   "selected_language": "en",
+   "spoken_languages": [
+    "en"
+   ],
+   "translate_to_english": false,
+   "model_unload_timeout": "never",
+   "filler_word_removal_enabled": false,
+   "custom_words": [],
+   "debug_mode": false,
+   "update_checks_enabled": false
+  },
+  "librispeech_tarball_sha256": "39fde525e59672dc6d1551919b1478f724438a95aa55f874b576be21967e6c23",
+  "model_files": {
+   "parakeet-unified-en-0.6b": {
+    "repo": "handy-computer/parakeet-unified-en-0.6b-gguf",
+    "revision": "7e948f21b7bdbac698d3318db9d350f1096f3b6c",
+    "filename": "parakeet-unified-en-0.6b-Q8_0.gguf",
+    "sha256": "4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795"
+   },
+   "cohere-transcribe-2.0-nano": {
+    "repo": "handy-computer/cohere-transcribe-2.0-nano-gguf",
+    "revision": "e964315c3683c5c767418452ccce0819f455ac11",
+    "filename": "cohere-transcribe-2.0-nano-Q8_0.gguf",
+    "sha256": "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89"
+   }
+  },
+  "cuda": "blocked: CUDA toolkit (nvcc) not installed",
+  "languages_seen_in_log": [
+   "Some(\"en\")"
+  ]
+ },
+ "rows": [
+  {
+   "model": "parakeet-unified-en-0.6b",
+   "backend": "vulkan",
+   "sets": {
+    "real/clean": {
+     "synthetic": false,
+     "blocks": [
+      {
+       "id": "real_clean_00",
+       "ref": "HEREDITY THE CAUSE OF ALL OUR FAULTS I AND MY WIFE AND SON AND THE TWO CRASWELLERS AND THREE OR FOUR OTHERS AGREED TO DINE ON BOARD THE SHIP ON THE NEXT AND THE OLD GENTLEMAN WAS SO DELIGHTED WITH HIS SUCCESS THAT HE HAD TO BURST OUT INTO A SERIES OF SHORT HAPPY BITS OF LAUGHTER THAT OCCUPIED QUITE A SPACE OF TIME",
+       "hyp": "Heredity The cause of all our faults I and my wife and son and the two Cresswellers and three or four others agreed to dine on board the ship on the next and the old gentleman was so delighted with his success that he had to burst out into a series of short, happy bits of laughter that occupied quite a space of time",
+       "error": null,
+       "ms": 160,
+       "audio_secs": 23.18
+      },
+      {
+       "id": "real_clean_01",
+       "ref": "THE DUCHESS OF SOUTHBRIDGE TO LORD REGGIE OH REGGIE WHAT DID YOU SAY SHE PRESSED HIS HAND GENTLY IN GRATITUDE IT WAS IN A CORNER THAT HE LAY AMONG WEEDS AND NETTLES THANK YOU HE RETURNED SHORTLY THAT IS WHY WE CRY EDUCATION SCIENCE CONCORD RETURNED TO ITS PLACE AMIDST THE TENTS",
+       "hyp": "The Duchess of Southbridge to Lord Reggie Oh, Reggie, what did you say? She pressed his hand gently in gratitude. It was in a corner that he lay, among weeds and nettles. Thank you, he returned shortly. That is why we cry education science Concorde returned to its place amidst the tents.",
+       "error": null,
+       "ms": 176,
+       "audio_secs": 25.27
+      }
+     ]
+    },
+    "entity/clean": {
+     "synthetic": true,
+     "blocks": [
+      {
+       "id": "ent_clean_00",
+       "ref": "Please open Slopcards and review the new deck before lunch. I added three more notes to Slopnotes last night. SlopView now shows the transcript next to the waveform. The OpenView dashboard needs a refresh before the meeting. I am meeting the Henley team on Thursday afternoon.",
+       "hyp": "Please open slop cards and review the new deck before lunch. I added three more notes to slop knots last night. Slop view now shows the transcript next to the waveform. The OpenView dashboard needs a refresh before the meeting. I am meeting the Henley team on Thursday afternoon.",
+       "error": null,
+       "ms": 164,
+       "audio_secs": 24.39
+      }
+     ]
+    },
+    "real/mSBC": {
+     "synthetic": false,
+     "blocks": [
+      {
+       "id": "real_mSBC_00",
+       "ref": "HEREDITY THE CAUSE OF ALL OUR FAULTS I AND MY WIFE AND SON AND THE TWO CRASWELLERS AND THREE OR FOUR OTHERS AGREED TO DINE ON BOARD THE SHIP ON THE NEXT AND THE OLD GENTLEMAN WAS SO DELIGHTED WITH HIS SUCCESS THAT HE HAD TO BURST OUT INTO A SERIES OF SHORT HAPPY BITS OF LAUGHTER THAT OCCUPIED QUITE A SPACE OF TIME",
+       "hyp": "Heredity The cause of all our faults I and my wife and son and the two Cresswellers and three or four others agreed to dine on board the ship on the next And the old gentleman was so delighted with his success that he had to burst out into a series of short, happy bits of laughter that occupied quite a space of time",
+       "error": null,
+       "ms": 157,
+       "audio_secs": 23.18
+      },
+      {
+       "id": "real_mSBC_01",
+       "ref": "THE DUCHESS OF SOUTHBRIDGE TO LORD REGGIE OH REGGIE WHAT DID YOU SAY SHE PRESSED HIS HAND GENTLY IN GRATITUDE IT WAS IN A CORNER THAT HE LAY AMONG WEEDS AND NETTLES THANK YOU HE RETURNED SHORTLY THAT IS WHY WE CRY EDUCATION SCIENCE CONCORD RETURNED TO ITS PLACE AMIDST THE TENTS",
+       "hyp": "The Duchess of Southbridge to Lord Reggie Oh, Reggie, what did you say? She pressed his hand gently in gratitude. It was in a corner that he lay, among weeds and nettles. Thank you, he returned shortly. That is why we cry education science Concorde returned to its place amidst the tents.",
+       "error": null,
+       "ms": 167,
+       "audio_secs": 25.27
+      }
+     ]
+    }
+   },
+   "silence": {
+    "silence_digital_5s": {
+     "hyp": "",
+     "error": null
+    },
+    "silence_hiss60_5s": {
+     "hyp": "",
+     "error": null
+    },
+    "silence_crackle_5s": {
+     "hyp": "",
+     "error": null
+    }
+   }
+  },
+  {
+   "model": "cohere-transcribe-2.0-nano",
+   "backend": "vulkan",
+   "sets": {
+    "real/clean": {
+     "synthetic": false,
+     "blocks": [
+      {
+       "id": "real_clean_00",
+       "ref": "HEREDITY THE CAUSE OF ALL OUR FAULTS I AND MY WIFE AND SON AND THE TWO CRASWELLERS AND THREE OR FOUR OTHERS AGREED TO DINE ON BOARD THE SHIP ON THE NEXT AND THE OLD GENTLEMAN WAS SO DELIGHTED WITH HIS SUCCESS THAT HE HAD TO BURST OUT INTO A SERIES OF SHORT HAPPY BITS OF LAUGHTER THAT OCCUPIED QUITE A SPACE OF TIME",
+       "hyp": "Heredity, the cause of all our faults. I and my wife and son and the two Cresswellers, and three or four others agreed to dine on board the ship on the next. And the old gentleman was so delighted with his success that he had to burst out into a series of short, happy bits of laughter that occupied quite a space of time.",
+       "error": null,
+       "ms": 270,
+       "audio_secs": 23.18
+      },
+      {
+       "id": "real_clean_01",
+       "ref": "THE DUCHESS OF SOUTHBRIDGE TO LORD REGGIE OH REGGIE WHAT DID YOU SAY SHE PRESSED HIS HAND GENTLY IN GRATITUDE IT WAS IN A CORNER THAT HE LAY AMONG WEEDS AND NETTLES THANK YOU HE RETURNED SHORTLY THAT IS WHY WE CRY EDUCATION SCIENCE CONCORD RETURNED TO ITS PLACE AMIDST THE TENTS",
+       "hyp": "The Duchess of Southbridge to Lord Reggie. Oh, Reggie, what did you say? She pressed his hand gently in gratitude. It was in a corner that he lay, among weeds and nettles. Thank you, he returned shortly. That is why we cry education, science. Concord returned to its place amidst the tents.",
+       "error": null,
+       "ms": 262,
+       "audio_secs": 25.27
+      }
+     ]
+    },
+    "entity/clean": {
+     "synthetic": true,
+     "blocks": [
+      {
+       "id": "ent_clean_00",
+       "ref": "Please open Slopcards and review the new deck before lunch. I added three more notes to Slopnotes last night. SlopView now shows the transcript next to the waveform. The OpenView dashboard needs a refresh before the meeting. I am meeting the Henley team on Thursday afternoon.",
+       "hyp": "Please open slop cards and review the new deck before lunch. I added three more notes to slop knots last night. Slop View now shows the transcript next to the waveform. The OpenView dashboard needs a refresh before the meeting. I am meeting the Henley team on Thursday afternoon.",
+       "error": null,
+       "ms": 264,
+       "audio_secs": 24.39
+      }
+     ]
+    },
+    "real/mSBC": {
+     "synthetic": false,
+     "blocks": [
+      {
+       "id": "real_mSBC_00",
+       "ref": "HEREDITY THE CAUSE OF ALL OUR FAULTS I AND MY WIFE AND SON AND THE TWO CRASWELLERS AND THREE OR FOUR OTHERS AGREED TO DINE ON BOARD THE SHIP ON THE NEXT AND THE OLD GENTLEMAN WAS SO DELIGHTED WITH HIS SUCCESS THAT HE HAD TO BURST OUT INTO A SERIES OF SHORT HAPPY BITS OF LAUGHTER THAT OCCUPIED QUITE A SPACE OF TIME",
+       "hyp": "Heredity, the cause of all our faults. I and my wife and son and the two Cresswellers, and three or four others agreed to dine on board the ship on the next. And the old gentleman was so delighted with his success that he had to burst out into a series of short, happy bits of laughter that occupied quite a space of time.",
+       "error": null,
+       "ms": 286,
+       "audio_secs": 23.18
+      },
+      {
+       "id": "real_mSBC_01",
+       "ref": "THE DUCHESS OF SOUTHBRIDGE TO LORD REGGIE OH REGGIE WHAT DID YOU SAY SHE PRESSED HIS HAND GENTLY IN GRATITUDE IT WAS IN A CORNER THAT HE LAY AMONG WEEDS AND NETTLES THANK YOU HE RETURNED SHORTLY THAT IS WHY WE CRY EDUCATION SCIENCE CONCORD RETURNED TO ITS PLACE AMIDST THE TENTS",
+       "hyp": "The Duchess of Southbridge to Lord Reggie. Oh, Reggie, what did you say? She pressed his hand gently in gratitude. It was in a corner that he lay, among weeds and nettles. Thank you, he returned shortly. That is why we cry education, science. Concord returned to its place amidst the tents.",
+       "error": null,
+       "ms": 274,
+       "audio_secs": 25.27
+      }
+     ]
+    }
+   },
+   "silence": {
+    "silence_digital_5s": {
+     "hyp": "And then we have the, the, the, the, the, the, the, the, the, the.",
+     "error": null
+    },
+    "silence_hiss60_5s": {
+     "hyp": "",
+     "error": null
+    },
+    "silence_crackle_5s": {
+     "hyp": "",
+     "error": null
+    }
+   }
+  }
+ ]
+}

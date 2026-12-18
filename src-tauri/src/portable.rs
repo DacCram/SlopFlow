@@ -120,6 +120,20 @@ pub fn app_log_dir(app: &tauri::AppHandle) -> Result<PathBuf, tauri::Error> {
     app.path().app_log_dir()
 }
 
+/// SlopFlow: the file-log directory, resolvable before an `AppHandle` exists (the log
+/// plugin is configured on the builder). Must agree with [`app_log_dir`]. `None` means
+/// "use Tauri's identifier-based log dir" (non-Windows, or the env var is missing).
+pub fn file_log_dir() -> Option<PathBuf> {
+    if let Some(dir) = data_dir() {
+        return Some(dir.join("logs"));
+    }
+    #[cfg(windows)]
+    if let Some(dir) = slopflow_known_dir("LOCALAPPDATA") {
+        return Some(dir.join("logs"));
+    }
+    None
+}
+
 /// Resolve a relative path against the app data directory (portable-aware).
 /// Replaces `app.path().resolve(path, BaseDirectory::AppData)`.
 pub fn resolve_app_data(app: &tauri::AppHandle, relative: &str) -> Result<PathBuf, tauri::Error> {
