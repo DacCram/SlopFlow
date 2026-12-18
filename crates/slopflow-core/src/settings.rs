@@ -19,6 +19,14 @@ pub struct MicSettings {
     pub airpods_preset: AudioPreset,
     pub wired_preset: AudioPreset,
     pub generic_preset: AudioPreset,
+    /// Dictate with the wired (Blackwire) mic whenever it is plugged in, so the AirPods stay
+    /// in stereo for listening; the AirPods mic is the fallback.
+    pub prefer_wired_for_dictation: bool,
+    /// Put Windows' default playback device back after the AirPods mic closes (Windows moves
+    /// playback to the speakers while the Hands-Free link is up).
+    pub restore_output_device: bool,
+    /// Never fall back to virtual capture devices (Steam Streaming Microphone, VB-Cable, ...).
+    pub skip_virtual_mics: bool,
 }
 
 impl Default for MicSettings {
@@ -32,6 +40,9 @@ impl Default for MicSettings {
             airpods_preset: AudioPreset::default_for(MicProfile::AirPodsHfp),
             wired_preset: AudioPreset::default_for(MicProfile::WiredUsbWideband),
             generic_preset: AudioPreset::default_for(MicProfile::Generic),
+            prefer_wired_for_dictation: false,
+            restore_output_device: true,
+            skip_virtual_mics: true,
         }
     }
 }
@@ -66,22 +77,32 @@ pub struct QualitySettings {
     /// Stop the cleanup LLM process after this many idle seconds (0 = never).
     pub llm_idle_unload_s: u32,
     pub speculative_decoding: bool,
+    /// Show the live model's text in the overlay while you speak.
+    pub live_preview: bool,
+    /// Max Quality: re-transcribe the whole recording with this model after release (the live
+    /// model gives the preview). `None` = no second pass.
+    pub max_refine_asr: Option<String>,
+    /// Balanced: optional second pass.
+    pub balanced_refine_asr: Option<String>,
 }
 
 impl Default for QualitySettings {
     fn default() -> Self {
         QualitySettings {
-            mode: QualityMode::Balanced,
+            mode: QualityMode::MaxQuality,
             balanced_asr: "parakeet-unified-en-0.6b".into(),
             balanced_cleanup: Some("s1-mini-q4km".into()),
-            max_asr: "cohere-transcribe-2.0".into(),
+            max_asr: "parakeet-unified-en-0.6b".into(),
             max_cleanup: Some("qwen3-4b-2507-q4km".into()),
             gaming_asr: "parakeet-unified-en-0.6b".into(),
-            vram_cap_mb: 6000,
+            vram_cap_mb: 6500,
             auto_gaming: true,
             gaming_vram_pressure_pct: 85,
             llm_idle_unload_s: 600,
             speculative_decoding: true,
+            live_preview: true,
+            max_refine_asr: Some("cohere-transcribe-2.0".into()),
+            balanced_refine_asr: None,
         }
     }
 }
@@ -188,16 +209,21 @@ pub struct PasteSettings {
     /// Mark temporary clipboard writes with ExcludeClipboardContentFromMonitorProcessing /
     /// CanIncludeInClipboardHistory=0 / CanUploadToCloudClipboard=0.
     pub exclude_from_clipboard_history: bool,
-    /// Re-check the foreground window before pasting; withhold on mismatch.
+    /// Re-check the foreground window before pasting.
     pub verify_focus: bool,
+    /// When focus moved during the dictation, paste into the window that has focus now
+    /// (unless it is a password field or elevated) instead of withholding.
+    pub paste_into_new_focus: bool,
 }
 
 impl Default for PasteSettings {
     fn default() -> Self {
         PasteSettings {
-            restore_clipboard: true,
+            // The transcript stays on the clipboard, so a failed or withheld paste is one Ctrl+V away.
+            restore_clipboard: false,
             exclude_from_clipboard_history: true,
             verify_focus: true,
+            paste_into_new_focus: true,
         }
     }
 }
@@ -216,6 +242,10 @@ pub struct SlopFlowSettings {
     pub profiles: Vec<AppProfile>,
     /// History retention, days (0 = keep forever).
     pub history_retention_days: u32,
+    /// Which [`SlopFlowSettings::migrate`] steps a saved file has had (0 = written before
+    /// migrations existed).
+    #[serde(default)]
+    pub settings_rev: u32,
 }
 
 impl Default for SlopFlowSettings {
@@ -230,7 +260,9 @@ impl Default for SlopFlowSettings {
             learning: LearningSettings::default(),
             paste: PasteSettings::default(),
             profiles: vec![],
-            history_retention_days: 90,
+            // Every recording is kept: they are the personal test and tuning set.
+            history_retention_days: 0,
+            settings_rev: SETTINGS_REV,
         }
     }
 }
@@ -243,11 +275,54 @@ pub enum SettingsError {
     Json(#[from] serde_json::Error),
 }
 
+/// Current [`SlopFlowSettings::settings_rev`].
+pub const SETTINGS_REV: u32 = 2;
+
 impl SlopFlowSettings {
-    /// Load, returning defaults if the file does not exist.
+    /// Bring a file written by an older build onto the current defaults where those changed
+    /// deliberately (not where the user chose otherwise later). Returns true if anything ran.
+    pub fn migrate(&mut self) -> bool {
+        if self.settings_rev >= SETTINGS_REV {
+            return false;
+        }
+        if self.settings_rev < 2 {
+            // Personal defaults after the first week of real use: best quality with a live
+            // preview (Parakeet streams while you speak, Cohere 2.0 re-transcribes after
+            // release), a 3-minute AirPods mic hold, the transcript left on the clipboard,
+            // hands-free double tap, longer holds.
+            let q = &mut self.quality;
+            q.mode = QualityMode::MaxQuality;
+            if q.max_asr == "cohere-transcribe-2.0" {
+                q.max_asr = "parakeet-unified-en-0.6b".into();
+            }
+            q.max_refine_asr = Some("cohere-transcribe-2.0".into());
+            q.live_preview = true;
+            q.vram_cap_mb = q.vram_cap_mb.max(6500);
+            if matches!(
+                self.mic.airpods_hold,
+                AirPodsHoldMode::SmartSessionHold { .. }
+            ) {
+                self.mic.airpods_hold = AirPodsHoldMode::default();
+            }
+            self.paste.restore_clipboard = false;
+            self.paste.paste_into_new_focus = true;
+            self.ptt.double_tap_latch = true;
+            self.ptt.max_hold_ms = self.ptt.max_hold_ms.max(600_000);
+            self.history_retention_days = 0;
+        }
+        self.settings_rev = SETTINGS_REV;
+        true
+    }
+
+    /// Load, returning defaults if the file does not exist. Older files are migrated (the
+    /// caller saves the result).
     pub fn load(path: &Path) -> Result<Self, SettingsError> {
         match std::fs::read_to_string(path) {
-            Ok(s) => Ok(serde_json::from_str(&s)?),
+            Ok(s) => {
+                let mut settings: Self = serde_json::from_str(&s)?;
+                settings.migrate();
+                Ok(settings)
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(e) => Err(e.into()),
         }
@@ -275,9 +350,12 @@ mod tests {
         assert_eq!(s.ptt.vk, 0x14);
         assert_eq!(s.ptt.min_hold_ms, 180);
         assert_eq!(s.ptt.escape, CapsEscape::ShiftCapsLock);
-        assert!(
-            matches!(s.mic.airpods_hold, AirPodsHoldMode::SmartSessionHold { idle_grace_ms } if (15_000..=30_000).contains(&idle_grace_ms))
-        );
+        assert!(matches!(
+            s.mic.airpods_hold,
+            AirPodsHoldMode::SmartSessionHold {
+                idle_grace_ms: 180_000
+            }
+        ));
         let a = s.mic.preset(MicProfile::AirPodsHfp);
         assert!(
             !a.conditioning.extra_denoise,
@@ -288,9 +366,45 @@ mod tests {
         assert!((450..=650).contains(&a.vad.hangover_ms));
         assert!((350..=500).contains(&a.preroll_ms));
         assert!((70.0..=80.0).contains(&a.conditioning.highpass_hz));
-        assert_eq!(s.quality.mode, QualityMode::Balanced);
+        assert_eq!(s.quality.mode, QualityMode::MaxQuality);
+        assert_eq!(s.quality.max_asr, "parakeet-unified-en-0.6b");
+        assert_eq!(
+            s.quality.max_refine_asr.as_deref(),
+            Some("cohere-transcribe-2.0")
+        );
+        assert!(s.quality.live_preview);
         assert!(s.learning.dictionary.iter().any(|w| w == "LW1LBS"));
         assert!(s.paste.exclude_from_clipboard_history);
+        assert!(!s.paste.restore_clipboard);
+        assert!(s.paste.paste_into_new_focus);
+        assert!(s.ptt.double_tap_latch);
+        assert_eq!(s.history_retention_days, 0);
+        assert_eq!(s.settings_rev, SETTINGS_REV);
+    }
+
+    #[test]
+    fn old_files_migrate_to_the_personal_defaults_once() {
+        let old = r#"{"quality":{"mode":"balanced","maxAsr":"cohere-transcribe-2.0","vramCapMb":6000},
+            "mic":{"airpodsHold":{"kind":"smartSessionHold","idleGraceMs":20000}},
+            "paste":{"restoreClipboard":true},"historyRetentionDays":90}"#;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("slopflow.json");
+        std::fs::write(&path, old).unwrap();
+        let mut s = SlopFlowSettings::load(&path).unwrap();
+        assert_eq!(s.settings_rev, SETTINGS_REV);
+        assert_eq!(s.quality.mode, QualityMode::MaxQuality);
+        assert_eq!(s.quality.max_asr, "parakeet-unified-en-0.6b");
+        assert_eq!(s.quality.vram_cap_mb, 6500);
+        assert_eq!(s.mic.airpods_hold, AirPodsHoldMode::default());
+        assert!(!s.paste.restore_clipboard);
+        assert_eq!(s.history_retention_days, 0);
+        // A later user choice survives the next load.
+        s.quality.mode = QualityMode::Balanced;
+        s.save(&path).unwrap();
+        assert_eq!(
+            SlopFlowSettings::load(&path).unwrap().quality.mode,
+            QualityMode::Balanced
+        );
     }
 
     #[test]
@@ -298,7 +412,10 @@ mod tests {
         let s: SlopFlowSettings =
             serde_json::from_str(r#"{"quality":{"mode":"maxQuality"}}"#).unwrap();
         assert_eq!(s.quality.mode, QualityMode::MaxQuality);
-        assert_eq!(s.quality.vram_cap_mb, 6000);
+        assert_eq!(s.quality.vram_cap_mb, 6500);
+        // Parsed directly (not via `load`), so not migrated yet; `load` would migrate it.
+        let mut s = s;
+        s.migrate();
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("sub").join("slopflow.json");
         assert_eq!(
@@ -314,7 +431,11 @@ mod tests {
         let v = serde_json::to_value(AirPodsHoldMode::default()).unwrap();
         assert_eq!(
             v,
-            serde_json::json!({"kind":"smartSessionHold","idleGraceMs":20000})
+            serde_json::json!({"kind":"smartSessionHold","idleGraceMs":180000})
+        );
+        assert_eq!(
+            serde_json::to_value(AirPodsHoldMode::AlwaysOpen).unwrap(),
+            serde_json::json!({"kind":"alwaysOpen"})
         );
         let v = serde_json::to_value(PttAction::Cancel {
             t: 5,

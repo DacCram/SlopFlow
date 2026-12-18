@@ -162,6 +162,8 @@ impl MicSession {
                     Some(idle_grace_ms as Millis)
                 }
                 AirPodsHoldMode::InstantRelease => None,
+                // Effectively never: the stream stays open while SlopFlow runs.
+                AirPodsHoldMode::AlwaysOpen => Some(Millis::from(u32::MAX)),
             },
             _ => Some(NON_HFP_GRACE_MS),
         }

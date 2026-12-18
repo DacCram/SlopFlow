@@ -60,12 +60,15 @@ pub enum AirPodsHoldMode {
     /// Close the stream right after every dictation (best media quality). The overlay shows
     /// "Connecting AirPods mic…" until real (non-zero) PCM frames arrive.
     InstantRelease,
+    /// Keep the AirPods mic open while SlopFlow runs: every press starts instantly, but the
+    /// headset stays in Hands-Free (mono, narrowband) for music too.
+    AlwaysOpen,
 }
 
 impl Default for AirPodsHoldMode {
     fn default() -> Self {
         AirPodsHoldMode::SmartSessionHold {
-            idle_grace_ms: 20_000,
+            idle_grace_ms: 180_000,
         }
     }
 }
@@ -254,6 +257,9 @@ pub struct PttConfig {
     pub watchdog_release_ticks: u8,
     /// Optional toggle-to-talk mode instead of hold.
     pub toggle_mode: bool,
+    /// Two quick taps start a hands-free dictation that the next tap stops (and pastes).
+    #[serde(default = "default_true")]
+    pub double_tap_latch: bool,
 }
 
 impl Default for PttConfig {
@@ -263,9 +269,10 @@ impl Default for PttConfig {
             min_hold_ms: 180,
             escape: CapsEscape::ShiftCapsLock,
             double_tap_window_ms: 300,
-            max_hold_ms: 300_000,
+            max_hold_ms: 600_000,
             watchdog_release_ticks: 3,
             toggle_mode: false,
+            double_tap_latch: true,
         }
     }
 }
@@ -422,6 +429,10 @@ pub struct ModePlan {
     pub selective_second_pass: bool,
     /// Estimated resident VRAM for this plan, MiB.
     pub est_vram_mb: u32,
+    /// Second ASR pass over the whole recording after release (more accurate than the live
+    /// model); `None` = the live model's text is final.
+    #[serde(default)]
+    pub refine_model_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -969,4 +980,20 @@ pub struct LevelMeter {
     pub peak_dbfs: f32,
     pub snr_db: f32,
     pub speech: bool,
+}
+
+/// Dictation totals for the home page (from Handy's history).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageStats {
+    pub dictations: u32,
+    pub words: u64,
+    pub words_today: u32,
+    pub words_this_week: u32,
+    /// Words per minute of speaking time, over recordings that have a duration.
+    pub avg_wpm: f32,
+    /// Typing at 40 wpm minus speaking time, minutes.
+    pub minutes_saved: f32,
+    /// Consecutive days (ending today) with at least one dictation.
+    pub streak_days: u32,
 }

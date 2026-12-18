@@ -104,6 +104,25 @@ pub fn init(app: &tauri::App) {
     });
 }
 
+/// SlopFlow dictates English only. With Handy's default "auto", multilingual models (Cohere,
+/// Whisper) guess the language per clip and turn short or quiet clips into Chinese or Russian;
+/// pinning `selected_language` makes every model run with a fixed English plan
+/// (`language_detection::policy::plan`). Re-applied at every start, so a stray pick in the
+/// language menu never sticks.
+fn force_english(app: &AppHandle) {
+    let mut s = crate::settings::get_settings(app);
+    if s.selected_language == "en" && s.spoken_languages == ["en"] {
+        return;
+    }
+    log::info!(
+        "SlopFlow: transcription language {:?} -> \"en\" (English only)",
+        s.selected_language
+    );
+    s.selected_language = "en".to_string();
+    s.spoken_languages = vec!["en".to_string()];
+    crate::settings::write_settings(app, s);
+}
+
 /// Live SlopFlow subsystems started by [`start`]. Dropping it uninstalls the hooks.
 #[derive(Default)]
 pub struct SlopFlowRuntime {
@@ -131,6 +150,7 @@ pub fn start(app: &AppHandle) {
     #[cfg_attr(not(windows), allow(unused_mut))]
     let mut runtime = SlopFlowRuntime::default();
     let settings = app.state::<SlopFlowState>().settings();
+    force_english(app);
     paste_guard::ensure_reliable_paste(app, settings.paste.exclude_from_clipboard_history);
     audio_hold::ensure_lazy_close(app);
     #[cfg(windows)]

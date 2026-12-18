@@ -134,6 +134,7 @@ fn gaming_plan(inp: &ModeInputs) -> ModePlan {
         speculative_decoding: false,
         selective_second_pass: false,
         est_vram_mb: 0,
+        refine_model_id: None,
     }
 }
 
@@ -141,11 +142,15 @@ fn gpu_plan(
     inp: &ModeInputs,
     mode: QualityMode,
     asr: &str,
+    refine: Option<&str>,
     cleanup: &Option<String>,
     second_pass: bool,
 ) -> ModePlan {
     let acc = gpu_accelerator(&inp.vram);
+    // A refine model equal to the live one adds nothing (and no memory).
+    let refine = refine.filter(|r| *r != asr);
     let est = inp.estimates.get(asr)
+        + refine.map(|r| inp.estimates.get(r)).unwrap_or(0)
         + cleanup
             .as_deref()
             .map(|c| inp.estimates.get(c))
@@ -159,6 +164,7 @@ fn gpu_plan(
         speculative_decoding: inp.quality.speculative_decoding && cleanup.is_some(),
         selective_second_pass: second_pass,
         est_vram_mb: est,
+        refine_model_id: refine.map(str::to_string),
     }
 }
 
@@ -189,10 +195,12 @@ pub fn resolve(inp: &ModeInputs) -> (ModePlan, Vec<ModeWarning>) {
         free.map(|f| a.min(f)).unwrap_or(a)
     };
 
+    let max_refine = q.max_refine_asr.as_deref();
     let max_plan = gpu_plan(
         inp,
         QualityMode::MaxQuality,
         &q.max_asr,
+        max_refine,
         &q.max_cleanup,
         true,
     );
@@ -200,13 +208,24 @@ pub fn resolve(inp: &ModeInputs) -> (ModePlan, Vec<ModeWarning>) {
         inp,
         QualityMode::MaxQuality,
         &q.max_asr,
+        max_refine,
         &q.balanced_cleanup,
+        true,
+    );
+    // Without the second pass, but still the Max cleanup model.
+    let max_single = gpu_plan(
+        inp,
+        QualityMode::MaxQuality,
+        &q.max_asr,
+        None,
+        &q.max_cleanup,
         true,
     );
     let balanced = gpu_plan(
         inp,
         QualityMode::Balanced,
         &q.balanced_asr,
+        q.balanced_refine_asr.as_deref(),
         &q.balanced_cleanup,
         false,
     );
@@ -216,6 +235,7 @@ pub fn resolve(inp: &ModeInputs) -> (ModePlan, Vec<ModeWarning>) {
     if inp.requested == QualityMode::MaxQuality {
         candidates.push((max_plan, avail(u32::MAX)));
         candidates.push((max_compact, avail(u32::MAX)));
+        candidates.push((max_single, avail(u32::MAX)));
     }
     candidates.push((balanced, avail(BALANCED_TARGET_MB)));
 
@@ -438,11 +458,13 @@ mod tests {
 
     #[test]
     fn max_quality_with_plenty_of_vram() {
-        // Default 6000 MB cap: 2387 + 3140 = 5527 fits.
+        // Default 6500 MB cap: Parakeet live 767 + Cohere 2.0 refine 2387 + Qwen3-4B 3140 = 6294.
         let i = inputs(QualityMode::MaxQuality, Some(snap(8188, 7500)));
         let (p, w) = resolve(&i);
         assert_eq!(p.mode, QualityMode::MaxQuality);
-        assert_eq!(p.asr_model_id, "cohere-transcribe-2.0");
+        assert_eq!(p.asr_model_id, "parakeet-unified-en-0.6b");
+        assert_eq!(p.refine_model_id.as_deref(), Some("cohere-transcribe-2.0"));
+        assert_eq!(p.est_vram_mb, 767 + 2387 + 3140);
         assert_eq!(p.cleanup_model_id.as_deref(), Some("qwen3-4b-2507-q4km"));
         assert!(p.selective_second_pass);
         assert!(w.is_empty());

@@ -53,6 +53,7 @@ const settingsJson = {
     maxHoldMs: 300000,
     watchdogReleaseTicks: 3,
     toggleMode: false,
+    doubleTapLatch: true,
   },
   mic: {
     activeProfile: "airPodsHfp",
@@ -70,6 +71,9 @@ const settingsJson = {
     airpodsPreset: preset(75, 0.25, 450),
     wiredPreset: preset(80, 0.3, 400),
     genericPreset: preset(75, 0.3, 400),
+    preferWiredForDictation: false,
+    restoreOutputDevice: true,
+    skipVirtualMics: true,
   },
   quality: {
     mode: "balanced",
@@ -83,6 +87,9 @@ const settingsJson = {
     gamingVramPressurePct: 85,
     llmIdleUnloadS: 600,
     speculativeDecoding: true,
+    livePreview: true,
+    maxRefineAsr: "cohere-transcribe-2.0",
+    balancedRefineAsr: null,
   },
   cleanup: {
     level: "polished",
@@ -112,6 +119,7 @@ const settingsJson = {
     restoreClipboard: true,
     excludeFromClipboardHistory: true,
     verifyFocus: true,
+    pasteIntoNewFocus: true,
   },
   profiles: [
     {

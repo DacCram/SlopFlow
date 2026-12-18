@@ -28,6 +28,7 @@ export const AirPodsHoldModeSchema = z.discriminatedUnion("kind", [
     idleGraceMs: z.number().int(),
   }),
   z.object({ kind: z.literal("instantRelease") }),
+  z.object({ kind: z.literal("alwaysOpen") }),
 ]);
 export type AirPodsHoldMode = z.infer<typeof AirPodsHoldModeSchema>;
 
@@ -168,6 +169,7 @@ export const ModePlanSchema = z.object({
   speculativeDecoding: z.boolean(),
   selectiveSecondPass: z.boolean(),
   estVramMb: z.number(),
+  refineModelId: opt(z.string()),
 });
 export type ModePlan = z.infer<typeof ModePlanSchema>;
 
@@ -275,6 +277,7 @@ export const PttConfigSchema = z
     maxHoldMs: z.number(),
     watchdogReleaseTicks: z.number(),
     toggleMode: z.boolean(),
+    doubleTapLatch: z.boolean().default(true),
   })
   .passthrough();
 
@@ -288,6 +291,9 @@ export const MicSettingsSchema = z
     airpodsPreset: AudioPresetSchema,
     wiredPreset: AudioPresetSchema,
     genericPreset: AudioPresetSchema,
+    preferWiredForDictation: z.boolean().default(false),
+    restoreOutputDevice: z.boolean().default(true),
+    skipVirtualMics: z.boolean().default(true),
   })
   .passthrough();
 
@@ -304,6 +310,9 @@ export const QualitySettingsSchema = z
     gamingVramPressurePct: z.number().int(),
     llmIdleUnloadS: z.number().int(),
     speculativeDecoding: z.boolean(),
+    livePreview: z.boolean().default(true),
+    maxRefineAsr: opt(z.string()),
+    balancedRefineAsr: opt(z.string()),
   })
   .passthrough();
 
@@ -350,6 +359,7 @@ export const PasteSettingsSchema = z
     restoreClipboard: z.boolean(),
     excludeFromClipboardHistory: z.boolean(),
     verifyFocus: z.boolean(),
+    pasteIntoNewFocus: z.boolean().default(true),
   })
   .passthrough();
 
@@ -517,3 +527,14 @@ export const TrainStatusSchema = z.object({
   }),
 });
 export type TrainStatus = z.infer<typeof TrainStatusSchema>;
+
+export const UsageStatsSchema = z.object({
+  dictations: z.number().int(),
+  words: z.number().int(),
+  wordsToday: z.number().int(),
+  wordsThisWeek: z.number().int(),
+  avgWpm: z.number(),
+  minutesSaved: z.number(),
+  streakDays: z.number().int(),
+});
+export type UsageStats = z.infer<typeof UsageStatsSchema>;
