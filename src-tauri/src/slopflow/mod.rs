@@ -89,7 +89,8 @@ fn saved_rev(file: &std::path::Path) -> Option<u32> {
 pub fn init(app: &tauri::App) {
     let paths = resolve_paths();
     if let Some(p) = &paths {
-        if saved_rev(&p.settings_file()).is_some_and(|r| r < slopflow_core::settings::SETTINGS_REV) {
+        if saved_rev(&p.settings_file()).is_some_and(|r| r < slopflow_core::settings::SETTINGS_REV)
+        {
             MIGRATED_THIS_START.store(true, std::sync::atomic::Ordering::Release);
         }
     }

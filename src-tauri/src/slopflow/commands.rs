@@ -110,11 +110,9 @@ pub async fn slopflow_get_usage_stats(
             .parent()
             .ok_or("no app data dir")?
             .join("history.db");
-        let conn = rusqlite::Connection::open_with_flags(
-            &db,
-            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-        )
-        .map_err(|e| e.to_string())?;
+        let conn =
+            rusqlite::Connection::open_with_flags(&db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                .map_err(|e| e.to_string())?;
         let mut stmt = conn
             .prepare(
                 "SELECT file_name, timestamp, transcription_text, post_processed_text \
@@ -125,7 +123,11 @@ pub async fn slopflow_get_usage_stats(
             Local
                 .timestamp_opt(ts, 0)
                 .single()
-                .map(|t| t.date_naive().signed_duration_since(chrono::NaiveDate::default()).num_days())
+                .map(|t| {
+                    t.date_naive()
+                        .signed_duration_since(chrono::NaiveDate::default())
+                        .num_days()
+                })
                 .unwrap_or(0)
         };
         let rows: Vec<Dictation> = stmt
