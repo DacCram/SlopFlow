@@ -16,9 +16,12 @@
 //!   password focus), clipboard snapshot/restore with history-exclusion formats, paste chords.
 //! * `uia` (P1-D value pattern; P2-A context capture + post-paste edit observation).
 //!
-//! Status: Phase 0 skeleton only. Not yet compiled on Windows (see docs/PROGRESS.md).
+//! Status: `gpu` (P1-C) and `keyboard` (P1-A) implemented and compiled natively on Windows;
+//! the other modules are still planned (see docs/PROGRESS.md).
 
 #![cfg_attr(not(windows), allow(unused))]
 
+#[cfg(windows)]
+pub mod gpu;
 #[cfg(windows)]
 pub mod keyboard;
