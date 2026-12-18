@@ -120,7 +120,7 @@ pub fn replan(app: &AppHandle) -> Option<(ModePlan, Vec<ModeWarning>)> {
                 "GPU (Vulkan)"
             },
             plan.cleanup_model_id,
-            plan.asr_accelerator,
+            plan.cleanup_accelerator,
             plan.est_vram_mb,
             if warnings.is_empty() {
                 String::new()

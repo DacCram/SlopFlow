@@ -5,11 +5,13 @@ Any orchestrator (Claude Code, Antigravity) can resume from "Next actions" below
 
 ## Branches
 
-| Branch                                     | Where                                   | State                                                                                                                                           |
-| ------------------------------------------ | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `claude/laughing-rubin-ft8sf5` (Phase 0)   | `C:\dev\SlopFlow`                       | Native baseline, release build + installers, P0-A ASR harness, P0-B LLM bench merged; BENCHMARKS §5 + D-10 (cleanup) filled. ASR bench running. |
-| `slopflow/phase-1` (Phases 1–3 integrated) | `C:\dev\sf-p1` (worktree)               | Phase 0 merged in; P1-A..D, P2-A..C, P3-A..C merged; lead glue wired (below). Crates and native `src-tauri` tests green.                        |
-| `worktree-agent-*`                         | `C:\dev\SlopFlow\.claude\worktrees\...` | All worker branches are merged; delete them at the phase boundary.                                                                              |
+| Branch                                     | Where                     | State                                                                                                           |
+| ------------------------------------------ | ------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `main` (origin)                            | GitHub                    | Phase 0 (`ae1c5bd`): native baseline, both benches, D-10. Phases 1–3 merge in after the on-device checks below. |
+| `claude/laughing-rubin-ft8sf5` (Phase 0)   | `C:\dev\SlopFlow`         | Same commit as `main`; pushed.                                                                                  |
+| `slopflow/phase-1` (Phases 0–3 integrated) | `C:\dev\sf-p1` (worktree) | Phase 0 merged in; all work packages merged; lead glue wired. Crates and native `src-tauri` checks green.       |
+
+All worker worktrees and `worktree-agent-*` branches were merged and removed.
 
 ## Status by phase
 
@@ -19,9 +21,8 @@ Any orchestrator (Claude Code, Antigravity) can resume from "Next actions" below
 - [x] `bun run tauri build`: `slopflow.exe`, `SlopFlow_0.10.3_x64_en-US.msi`, `SlopFlow_0.10.3_x64-setup.exe`.
 - [x] P0-CI (Windows workflow), P0-R (`mainBinaryName = slopflow`), P0-A ASR harness, P0-B cleanup-LLM bench (36 configs, 0 failures).
 - [x] BENCHMARKS §5 measured; D-10 cleanup defaults locked: S1-mini (Balanced), Qwen3-4B-Instruct-2507 (Max Quality), llama.cpp `b13435` CUDA build, speculative decoding off.
-- [ ] Full ASR bench (`scripts\bench\asr\run.ps1 -Binary C:\dev\SlopFlow\src-tauri\target\release\slopflow.exe`, started from the Terminal panel via `C:\dev\slopflow-bench\tools\asr_full.ps1`; log `C:\dev\slopflow-bench\logs\asr-full.log`). Latency phase done, accuracy phase running. Note: the Parakeet Unified Vulkan latency row overlapped a crate test run; re-run it with `-Models parakeet-unified-en-0.6b -Backends vulkan -Force -SkipAccuracy` if it looks off.
-- [ ] Fill BENCHMARKS §2–§3, replace the ASR placeholders in `core::modes::VramEstimates::provisional` (also key `Qwen3-ASR-1.7B` exactly as the catalogue spells it), lock D-10 ASR.
-- [ ] Merge Phase 0 to `main` (remote `main` has an unrelated "Initial commit": merge with `--allow-unrelated-histories`, keep our README).
+- [x] Full ASR bench (`scripts\bench\asr\run.ps1`): BENCHMARKS §2–§3, D-10 ASR locked. Balanced = Parakeet Unified (Vulkan), Max Quality = Cohere 2.0 (Vulkan), Gaming = Parakeet Unified (CPU). Parakeet TDT v2/v3 dropped words on 20–25 s clips; Qwen3-ASR hallucinates on silence.
+- [x] Phase 0 merged to `main` and pushed (merged with GitHub's unrelated initial commit, keeping our README).
 - **Blocked:** CUDA ASR rows: no CUDA toolkit (`nvcc`). The app's ASR is Vulkan; only the cleanup LLM uses CUDA (prebuilt llama.cpp + cudart, no toolkit needed).
 
 ### Phase 1 — daily-driver dictation (integrated on `slopflow/phase-1`)
@@ -42,6 +43,14 @@ Lead glue in `src-tauri/src/slopflow/` (each Handy file has only one-line hooks)
 | `training.rs`    | adapter registry status, promote, one-click rollback; the active adapter's GGUF replaces its base model in `llm.rs`                                                                                                                      | —                                                                     |
 | `commands.rs`    | see AGENTS.md "IPC" (implemented list)                                                                                                                                                                                                   | routed by prefix, outside tauri-specta (bindings.ts unchanged)        |
 
+Fixed after the first smoke runs of the integrated release build (2026-12-18):
+
+- The quality modes never switched the ASR model: `slopflow.json` names models by catalogue id, Handy's registry by `<repository>/<file>`; `modes::registry_model_id` maps them.
+- Auto-Gaming fired on full-screen ordinary apps (the Claude desktop app): maximised windows no longer count as full-screen, and apps with a built-in profile or on the non-game list never enter Gaming.
+- Entering Gaming unloads the GPU model at once instead of at the next dictation.
+- Dictations into password fields, private windows and excluded apps are no longer kept in Handy's history (row and recording), not only kept out of learning (`pipeline::keep_out_of_history`).
+- The runtime cleanup prompt is the benchmarked one (D-19); the validator no longer rejects resolved self-corrections, spoken numbers and spoken addresses (D-12, BENCHMARKS §5b). `cargo run --release -p slopflow-core --example cleanup_probe` re-measures the whole cleanup path against a real `llama-server`.
+
 Still open in Phase 1:
 
 - [ ] Overlay "Connecting mic…" (first non-zero PCM) and the ready chime from `MicSession`; `slopflow://level` meter; `slopflow_record_test`.
@@ -60,13 +69,17 @@ P2-A `core::context` + `core::dictionary` + `win::uia::capture_context`; P2-B `c
 - [x] P3-B `trainer/` (Python QLoRA CLI: prepare/train/eval/export; 17 CPU tests) + `core::training` (adapter registry, rollback, argv builder). App glue: `training.rs` + rollback UI.
 - [x] P3-C rebrand (all locales), SlopFlow wordmark, NSIS per-user + opt-in data removal, `scripts/package-portable.ps1`, README, NOTICE. About page links to this repo.
 - [ ] First on-device training run (needs the venv in `%LOCALAPPDATA%\SlopFlow\trainer`, a CUDA torch, the HF safetensors base matching the cleanup GGUF, and 50+ verified dictations; see `trainer/README.md`). The app has no "Train now" button yet: training is a CLI run, then `Registry::add` via the eval gate.
-- [ ] Release build of `slopflow/phase-1`, installer check (per-user, no UAC, uninstall prompt), portable zip check, final audit.
+- [x] Release build of `slopflow/phase-1` (`slopflow.exe`, MSI, NSIS) and 45 s smoke run of the release exe: hook installed, mode resolved, no crash, no stray `llama-server`.
+- [x] Privacy audit of the integrated code: no telemetry; update checks off by default; network only for user-started, SHA-256-verified model/runtime downloads (generic `SlopFlow` user agent); `llama-server` bound to `127.0.0.1` with a per-run key; sensitive contexts kept out of learning and history.
+- [x] Portable zip end to end (`portable_check.ps1`): 32 MB zip, runs from an empty folder, all data (settings, history, logs, WebView profile) under `Data\`, nothing written to the installed app's folders.
+- [ ] Installer check on the device (per-user, no UAC, uninstall prompt with opt-in data removal).
 
 ## Next actions (in order)
 
-1. When the ASR bench ends: commit `docs/bench-results/asr-*` on the Phase 0 branch, fill BENCHMARKS §2–§3, set measured ASR VRAM in `VramEstimates`, lock D-10 ASR, merge Phase 0 to `main`.
-2. Release build of `slopflow/phase-1` (`native.ps1 -Step build`), dev-app smoke run from the Terminal panel: log shows `SlopFlow PTT: Caps Lock hook installed` and `SlopFlow mode: Balanced ...`; download the cleanup model from SlopFlow → Settings → Cleanup.
-3. The user's on-device checks (below), then merge `slopflow/phase-1` to `main`.
+1. The user's on-device checks below, starting with Caps Lock push-to-talk and a first Polished dictation (SlopFlow → Settings → Cleanup → Download, about 0.9 GB for S1-mini plus the llama.cpp CUDA build).
+2. Merge `slopflow/phase-1` to `main` and push once those pass.
+3. Record a real AirPods corpus (50+ dictations) and re-run the ASR bench columns, the VAD sweep and the eval harness on it.
+4. Remaining Phase 1 items above; first on-device training run (Phase 3).
 
 ## On-device checks only the user can do
 
@@ -76,7 +89,8 @@ Synthetic key events are tagged as injected and ignored by the hook, so the PTT 
 - AirPods Pro: `cargo run -p slopflow-win --example list_mics` (HFP endpoint detected), first-dictation handshake time, Smart Session Hold vs Instant Release.
 - Win+V history never shows a dictation; switching windows during processing withholds the paste; password fields and elevated apps withhold.
 - "scratch that" removes the previous dictation; "undo that" sends Ctrl+Z; both do nothing in another window.
-- Polished cleanup after downloading the model (first dictation after idle loads the model; later ones should add ~50–150 ms).
+- Polished cleanup after downloading the model (first dictation after idle loads the model, ~1 s warm and up to ~14 s from a cold disk; later ones add ~40–140 ms).
+- Max Quality: Settings → Quality → Max downloads Cohere 2.0 (2.4 GB) and Qwen3-4B (2.5 GB); the mode switches once both are ready.
 - `cargo run -p slopflow-win --example context_probe` in Notepad, Word, VS Code, a browser field, Windows Terminal, a password field, an InPrivate window.
 - A real AirPods corpus of 50+ dictations for the bench and the eval harness.
 
@@ -85,7 +99,7 @@ Synthetic key events are tagged as injected and ignored by the hook, so the PTT 
 - Toolchain: VS 2022 Build Tools, Rust 1.100 MSVC, Bun, CMake, Vulkan SDK. No CUDA toolkit. Python 3.13.
 - **MSIX virtualization:** the Claude desktop app is MSIX-packaged, so writes to `%LOCALAPPDATA%`/`%APPDATA%` from its shells (and from subagents) land in `...\Packages\Claude_pzs8sxrjxfjjc\LocalCache`. Native `src-tauri` builds, app runs and benches must start from the Terminal panel: `C:\dev\slopflow-bench\tools\native.ps1 -Step test|clippy|check|dev|build -Repo <checkout> -Tag <name>` (log + exit code in `C:\dev\slopflow-bench\logs\`). Crate-only `cargo test --workspace` works anywhere.
 - Builds share one target dir: the terminal sets `$env:CARGO_TARGET_DIR = 'C:\dev\SlopFlow\src-tauri\target'`.
-- Bench data (models, llama.cpp builds, corpora, venvs) lives in `C:\dev\slopflow-bench\{asr,llm}`, outside the repo.
+- Bench data (models, llama.cpp builds, corpora, venvs) lives in `C:\dev\slopflow-bench\{asr,llm}`, outside the repo. `C:\dev\slopflow-bench\tools\smoke.ps1` (smoke run of a build) and `portable_check.ps1` (portable zip end to end) run from the Terminal panel; trainer tests use `C:\dev\slopflow-bench\tools\pytest-venv`.
 - Git: repo-local `core.autocrlf input`; Prettier `endOfLine: lf`. Write repo files with an editor or Python, never PowerShell `Set-Content` (BOM/CRLF).
 - Worktrees created by the agent tool may start from origin's unrelated "Initial commit"; every brief tells the worker to `git reset --hard <base>`.
 
@@ -97,3 +111,6 @@ Synthetic key events are tagged as injected and ignored by the hook, so the PTT 
 - S1-mini and MunrelScribe have custom ("other") licences: downloaded on demand for personal use, never bundled.
 - The updater cannot install releases until a signing key exists (D-04).
 - Benign upstream warnings: autostart "file not found" when disabled; tray tooltip error with `--no-tray`; unused `super::*` in `helpers/clamshell.rs`.
+- Max Quality's Qwen3-4B takes about 11 s to load from a cold disk, longer than the 1.5 s press-time wait, so the first Max dictation after a model load falls back to deterministic cleanup. Long paragraphs can exceed the 1200 ms `llmTimeoutMs` on Qwen3-4B (1 of 147 probe items) and fall back the same way; S1-mini stays far under it.
+- The cleanup model and llama.cpp runtime downloads (SlopFlow → Settings → Cleanup) are unit-tested (URL, size, SHA-256) but have not yet been run end to end from the UI; the bench and probe used the same files fetched by the bench scripts.
+- `src-tauri` clippy reports 23 upstream Handy warnings (none in `src/slopflow/`); it is not run with `-D warnings`.
