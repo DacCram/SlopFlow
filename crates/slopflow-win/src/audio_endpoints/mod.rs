@@ -5,6 +5,7 @@
 //! that is already initialised (including as STA).
 
 mod matching;
+pub mod render;
 mod watcher;
 
 use slopflow_core::EndpointIdentity;
@@ -27,6 +28,9 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::Variant::{VT_BLOB, VT_CLSID};
 
 pub use matching::{classify, find_in};
+pub use render::{
+    default_render, list_render, set_default_render, OutputAction, OutputGuard, RenderEndpoint,
+};
 pub use watcher::{EndpointEvent, EndpointWatcher};
 
 #[derive(Debug, thiserror::Error)]
