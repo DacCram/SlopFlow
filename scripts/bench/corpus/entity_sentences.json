@@ -1,0 +1,29 @@
+{
+  "_note": "SYNTHETIC (Windows SAPI voices). Each sentence contains >=1 dictionary term; every term appears in >=2 sentences.",
+  "sentences": [
+    "Please open Slopcards and review the new deck before lunch.",
+    "I added three more notes to Slopnotes last night.",
+    "SlopView now shows the transcript next to the waveform.",
+    "The OpenView dashboard needs a refresh before the meeting.",
+    "I am meeting the Henley team on Thursday afternoon.",
+    "The PwC review is scheduled for the end of the month.",
+    "Please send the invoice for AC113 to the finance team.",
+    "The contract reference is AC116 and it expires in March.",
+    "The shipment tracking code is LW1LBS and it left the warehouse today.",
+    "Slopcards and Slopnotes should share the same dictionary.",
+    "We moved the SlopView demo to the OpenView workspace.",
+    "Henley asked PwC to double check the numbers.",
+    "Please compare AC113 against AC116 in the spreadsheet.",
+    "Can you confirm that LW1LBS arrived at the Henley office?",
+    "I used Slopnotes to draft the PwC summary this morning.",
+    "Open Slopcards, then switch to SlopView to check the results.",
+    "The OpenView export for AC116 is attached to the email.",
+    "Henley wants the Slopcards roadmap by Friday.",
+    "Please ask PwC whether LW1LBS is covered by the same agreement.",
+    "Remind me to update the AC113 notes in Slopnotes tomorrow morning.",
+    "The OpenView team and the Henley team will join the call together.",
+    "SlopView crashed once when I loaded the AC116 report.",
+    "Tell PwC that the Slopcards numbers are ready for review.",
+    "I will forward LW1LBS and AC113 to Henley after the call."
+  ]
+}
