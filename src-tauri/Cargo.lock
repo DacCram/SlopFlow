@@ -6068,7 +6068,6 @@ version = "0.1.0"
 dependencies = [
  "log",
  "once_cell",
- "regex",
  "rusqlite",
  "serde",
  "serde_json",

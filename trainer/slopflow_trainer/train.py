@@ -24,7 +24,7 @@ HYPERPARAMS = {
     "learning_rate": 2e-4,
     "lr_scheduler": "cosine",
     "epochs": 3,
-    "max_seq_len": 512,
+    "max_seq_len": 1024,  # system prompt + 3 fixed shots are ~350 tokens
     "per_device_batch": 1,
     "grad_accum": 16,
     "gradient_checkpointing": True,

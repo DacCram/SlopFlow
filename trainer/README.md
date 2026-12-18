@@ -22,7 +22,7 @@ The system prompt text lives in `slopflow_trainer/prompt.txt` and must equal
   `int.from_bytes(sha256(f"{seed}:{id}")[:8], "big") / 2**64 < holdout`. Drops rows without verified
   text, with >50 % words changed, flagged sensitive, or duplicate ids.
 - `train --data data/ --base <HF dir, safetensors> --out adapters/ [--epochs 3]`
-  4-bit NF4, r=16, alpha=32, dropout 0.05, q/k/v/o + gate/up/down, lr 2e-4 cosine, max seq 512,
+  4-bit NF4, r=16, alpha=32, dropout 0.05, q/k/v/o + gate/up/down, lr 2e-4 cosine, max seq 1024,
   batch 1 x grad-accum 16, gradient checkpointing. `trust_remote_code=False`; `.bin`/pickle refused.
   Writes the adapter and `slopflow_manifest.json`.
 - `eval --data data/ --adapter adapters/ --out holdout_out.jsonl`

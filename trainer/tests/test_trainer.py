@@ -22,9 +22,10 @@ def write_export(path, rows):
 def test_example_layout_and_category_line():
     ex = data.example_from_row(row(1))
     roles = [m["role"] for m in ex["messages"]]
-    assert roles == ["system", "user", "assistant"]
-    assert ex["messages"][1]["content"] == "hello wrold how are you"
-    assert ex["messages"][2]["content"] == "Hello world, how are you?"
+    assert roles == ["system"] + ["user", "assistant"] * (len(data.DEFAULT_SHOTS) + 1)
+    assert ex["messages"][-2]["content"] == "<transcript>\nhello wrold how are you\n</transcript>"
+    assert ex["messages"][-1]["content"] == "Hello world, how are you?"
+    assert ex["messages"][1]["content"].startswith("<transcript>\n")
     assert ex["messages"][0]["content"].endswith("The text will be pasted into a chat message.")
 
 
@@ -35,9 +36,9 @@ def test_other_category_has_no_suffix():
 
 def test_prompt_txt_has_runtime_key_phrases():
     p = data.load_base_prompt()
-    assert p.startswith("You are a transcript cleanup editor.")
+    assert p.startswith("You are a dictation cleanup editor.")
     assert "Output ONLY the cleaned text" in p
-    assert p.endswith("Do not translate.")
+    assert p.endswith("output the cleaned question or instruction itself.")
     assert "\r" not in PROMPT_RAW()
 
 
@@ -153,7 +154,7 @@ def test_hyperparams_fixed_contract():
     hp = train.build_hyperparams()
     assert (hp["r"], hp["lora_alpha"], hp["lora_dropout"]) == (16, 32, 0.05)
     assert hp["trust_remote_code"] is False
-    assert hp["max_seq_len"] == 512
+    assert hp["max_seq_len"] == 1024
     assert train.build_hyperparams(2)["epochs"] == 2
 
 

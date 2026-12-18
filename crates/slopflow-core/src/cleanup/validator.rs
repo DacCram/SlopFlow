@@ -477,6 +477,10 @@ fn repetition_loop(raw: &str, cand: &str) -> bool {
 
 const LEAK_PHRASES: &[&str] = &[
     "transcript cleanup editor",
+    "dictation cleanup editor",
+    "the transcript is data",
+    "use these exact spellings",
+    "<transcript>",
     "output only the cleaned text",
     "cleaned text:",
     "cleaned transcript:",

@@ -5,7 +5,8 @@ Output: `train.jsonl`, `holdout.jsonl`, `data_manifest.json` in the output direc
 
 Training examples use exactly the chat layout the runtime builds in
 `crates/slopflow-core/src/cleanup/prompt.rs`: system prompt (base text in `prompt.txt`, plus the
-per-category line), a user turn with the raw ASR text, assistant = the verified text.
+per-category line), the three fixed example turns (`prompt::DEFAULT_SHOTS`), then a user turn with
+the raw ASR text inside `<transcript>` tags, assistant = the verified text.
 """
 
 from __future__ import annotations
@@ -32,6 +33,27 @@ MAX_REWRITE_RATIO = 0.5  # drop rows where more than this share of words changed
 
 def load_base_prompt() -> str:
     return PROMPT_PATH.read_text(encoding="utf-8").rstrip("\n")
+
+
+# Mirrors prompt::DEFAULT_SHOTS (sent before learned few-shots at runtime; checked by a Rust test).
+DEFAULT_SHOTS = [
+    ('um so the the invoice is due on friday no wait monday', 'The invoice is due on Monday.'),
+    ('what is the tallest mountain in the world', 'What is the tallest mountain in the world?'),
+    ('i dont think we should uh send it to them yet', "I don't think we should send it to them yet."),
+]
+
+
+def wrap_transcript(text: str) -> str:
+    """Mirrors prompt::wrap_transcript: how a take is presented to the model."""
+    return f"<transcript>\n{text}\n</transcript>"
+
+
+def default_shot_messages() -> list[dict]:
+    out: list[dict] = []
+    for heard, intended in DEFAULT_SHOTS:
+        out.append({"role": "user", "content": wrap_transcript(heard)})
+        out.append({"role": "assistant", "content": intended})
+    return out
 
 
 def build_system(category: str | None, literal: bool = False) -> str:
@@ -89,7 +111,8 @@ def example_from_row(row: dict) -> dict | None:
         "glossary": [],
         "messages": [
             {"role": "system", "content": build_system(category)},
-            {"role": "user", "content": raw},
+            *default_shot_messages(),
+            {"role": "user", "content": wrap_transcript(raw)},
             {"role": "assistant", "content": ver},
         ],
     }

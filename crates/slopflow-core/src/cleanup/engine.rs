@@ -17,6 +17,8 @@ fn sanitize_candidate(raw_input: &str, cand: &str) -> String {
         }
         s.replace_range(a..b + "</think>".len(), "");
     }
+    // The take is sent inside <transcript> tags; some models echo them.
+    let s = s.replace("<transcript>", "").replace("</transcript>", "");
     let mut s = s.trim().to_string();
     if s.starts_with("```") && s.ends_with("```") && s.len() >= 6 {
         s = s[3..s.len() - 3].trim().to_string();
@@ -202,9 +204,17 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn echoed_transcript_tags_are_stripped() {
+        assert_eq!(
+            sanitize_candidate("x", "<transcript>\nHello there.\n</transcript>"),
+            "Hello there."
+        );
+    }
+
+    #[test]
     fn llm_sees_deterministic_text_and_settings_timeout() {
         let llm = Fake(|r: &LlmRequest| {
-            assert_eq!(r.user, "Hello there.");
+            assert_eq!(r.user, prompt::wrap_transcript("Hello there."));
             assert_eq!(r.timeout_ms, 1200);
             assert_eq!(r.temperature, 0.0);
             reply("Hello there.")

@@ -198,3 +198,14 @@ The cleanup `llama-server` starts when Polished is the effective level at key pr
 the user talks (S1-mini loads in ~1 s). A dictation waits at most 1.5 s for a server that is still
 loading, then uses deterministic cleanup. The server is stopped after `llmIdleUnloadS` (600 s), when
 the plan drops it (Gaming) and, through a kill-on-close job object, whenever SlopFlow exits.
+
+## D-19 The runtime cleanup prompt is the benchmarked "slopflow" prompt — DECIDED
+
+The cleanup models were ranked (BENCHMARKS §5) on one shared prompt: a strict system prompt, the
+glossary as its last rule, three fixed example turns, and the transcript inside `<transcript>` tags.
+`core::cleanup::prompt::build` now sends exactly that (`DEFAULT_SHOTS`, `wrap_transcript`), then the
+learned few-shots, so the measured trap, false-flip and hallucination rates apply to what the app
+sends. App category and caret context are extra system lines the bench did not test. The trainer
+builds its examples the same way; Rust tests fail if `trainer/slopflow_trainer/prompt.txt` or the
+trainer's shots drift from the runtime ones. `max_seq_len` is 1024 so the shots never cut off the
+answer.

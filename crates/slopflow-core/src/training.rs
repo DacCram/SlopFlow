@@ -607,6 +607,28 @@ mod tests {
         assert!(!file.contains('\r'));
     }
 
+    /// The trainer must present examples exactly as the runtime does: same fixed shots, same
+    /// `<transcript>` wrapping.
+    #[test]
+    fn trainer_shots_and_wrapping_match_runtime() {
+        use crate::cleanup::prompt;
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../trainer/slopflow_trainer/data.py");
+        let src = fs::read_to_string(path).unwrap();
+        for (heard, intended) in prompt::DEFAULT_SHOTS {
+            assert!(src.contains(heard), "trainer is missing shot {heard:?}");
+            assert!(
+                src.contains(intended),
+                "trainer is missing shot {intended:?}"
+            );
+        }
+        assert_eq!(
+            prompt::wrap_transcript("T"),
+            "<transcript>\nT\n</transcript>"
+        );
+        assert!(src.contains(r#"f"<transcript>\n{text}\n</transcript>""#));
+    }
+
     /// Category lines used by the trainer must match the runtime ones.
     #[test]
     fn trainer_category_lines_match_runtime() {
