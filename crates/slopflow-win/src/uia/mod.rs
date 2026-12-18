@@ -1,19 +1,24 @@
-//! UI Automation helpers (work package P1-D). Context capture is P2-A.
+//! UI Automation helpers (P1-D value pattern, P2-A press-time context capture).
 //!
 //! COM threading: each calling thread is initialised lazily as an STA via a thread-local
 //! guard (`RPC_E_CHANGED_MODE` — thread already initialised as MTA by someone else — is
 //! accepted; UIA works from either apartment). Calls can block on a hung target app, so keep
 //! them off the UI/hook thread.
 
-use slopflow_core::contracts::DictationContext;
+use slopflow_core::context::RawContext;
 use std::cell::Cell;
-use windows::core::{Interface, BSTR};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
+use windows::core::{Interface, BOOL, BSTR};
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
 };
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationValuePattern,
-    UIA_ValuePatternId,
+    CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationTextPattern,
+    IUIAutomationTextPattern2, IUIAutomationTextRange, IUIAutomationValuePattern,
+    TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start, TextUnit_Character,
+    UIA_TextPattern2Id, UIA_TextPatternId, UIA_ValuePatternId,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -125,10 +130,272 @@ pub fn read_focused_text(max: usize) -> Option<String> {
     }
 }
 
-/// STUB for P2-A: full context capture (control type, selected text, text around the caret)
-/// within `budget_ms`. Always returns `None` until P2-A implements it.
-pub fn capture_context(_budget_ms: u32) -> Option<DictationContext> {
-    None
+/// Maximum characters read for a selection (a bit above the core's cap so it can clip).
+const SELECTION_READ_CHARS: i32 = 1200;
+/// Extra characters requested around the caret (core clips to 400/200 afterwards).
+const BEFORE_READ_CHARS: i32 = 400;
+const AFTER_READ_CHARS: i32 = 200;
+
+/// Name of a UIA ControlType id (`UIA_*ControlTypeId`), for the few types that matter.
+pub fn control_type_name(id: i32) -> String {
+    match id {
+        50000 => "Button",
+        50002 => "CheckBox",
+        50003 => "ComboBox",
+        50004 => "Edit",
+        50005 => "Hyperlink",
+        50007 => "ListItem",
+        50008 => "List",
+        50011 => "MenuItem",
+        50020 => "Text",
+        50025 => "Custom",
+        50026 => "Group",
+        50030 => "Document",
+        50032 => "Window",
+        50033 => "Pane",
+        other => return format!("ControlType{other}"),
+    }
+    .to_string()
+}
+
+/// Shared, progressively filled result of a worker thread plus a "finished" flag.
+struct Progress<T> {
+    inner: Arc<(Mutex<(T, bool)>, Condvar)>,
+}
+
+impl<T> Clone for Progress<T> {
+    fn clone(&self) -> Self {
+        Progress {
+            inner: Arc::clone(&self.inner),
+        }
+    }
+}
+
+impl<T> Progress<T> {
+    fn update(&self, f: impl FnOnce(&mut T)) {
+        if let Ok(mut g) = self.inner.0.lock() {
+            f(&mut g.0);
+        }
+    }
+
+    fn finish(&self) {
+        if let Ok(mut g) = self.inner.0.lock() {
+            g.1 = true;
+        }
+        self.inner.1.notify_all();
+    }
+}
+
+/// Run `work` on a fresh thread and wait at most `budget_ms` for it. Returns whatever the
+/// worker had published by then and whether it finished. A hung worker is detached (it cannot
+/// be killed; it ends when the target app answers or the process exits).
+#[allow(clippy::let_and_return)] // the binding ends the guard borrow before `progress` drops
+fn run_with_budget<T: Default + Clone + Send + 'static>(
+    budget_ms: u32,
+    work: impl FnOnce(Progress<T>) + Send + 'static,
+) -> (T, bool) {
+    let progress = Progress {
+        inner: Arc::new((Mutex::new((T::default(), false)), Condvar::new())),
+    };
+    let worker = progress.clone();
+    let spawned = std::thread::Builder::new()
+        .name("slopflow-uia-capture".into())
+        .spawn(move || {
+            work(worker.clone());
+            worker.finish();
+        });
+    if spawned.is_err() {
+        return (T::default(), false);
+    }
+    let (lock, cv) = &*progress.inner;
+    let Ok(guard) = lock.lock() else {
+        return (T::default(), false);
+    };
+    let waited = cv.wait_timeout_while(guard, Duration::from_millis(budget_ms as u64), |g| !g.1);
+    let out = match waited {
+        Ok((g, _)) => (g.0.clone(), g.1),
+        Err(_) => (T::default(), false),
+    };
+    out
+}
+
+/// True while a capture worker is still running (possibly hung on an unresponsive app).
+static CAPTURE_BUSY: AtomicBool = AtomicBool::new(false);
+
+/// Clears [`CAPTURE_BUSY`] when dropped: when the worker ends, or when it never started.
+struct BusyGuard;
+
+impl Drop for BusyGuard {
+    fn drop(&mut self) {
+        CAPTURE_BUSY.store(false, Ordering::Release);
+    }
+}
+
+/// Press-time context capture within `budget_ms`.
+///
+/// Everything runs on a dedicated short-lived STA worker thread because UIA calls block on
+/// hung target apps. Order of work: foreground window + process ([`crate::focus`]), focused
+/// element, `IsPassword`, and only if that is false the selection and the text around the
+/// caret. On timeout the fields gathered so far are returned (text fields stay `None`).
+/// Returns `None` if no foreground window was identified in time, or if a previous capture is
+/// still stuck (a hung worker is never stacked on).
+///
+/// Text sources, best first: TextPattern2 caret range, TextPattern selection range, and for
+/// plain edits ValuePattern (ASSUMES the caret is at the end of the value, so only
+/// `text_before_caret` is filled). Nothing is read from password fields.
+pub fn capture_context(budget_ms: u32) -> Option<RawContext> {
+    if CAPTURE_BUSY.swap(true, Ordering::AcqRel) {
+        log::debug!("uia capture skipped: previous worker still running");
+        return None;
+    }
+    let guard = BusyGuard;
+    let (raw, finished) = run_with_budget::<RawContext>(budget_ms, move |p| {
+        let _guard = guard;
+        capture_worker(&p);
+    });
+    if !finished {
+        log::debug!("uia capture hit its {budget_ms} ms budget; returning partial context");
+    }
+    (raw.hwnd != 0).then_some(raw)
+}
+
+fn capture_worker(p: &Progress<RawContext>) {
+    let Some(fg) = crate::focus::foreground_info() else {
+        return;
+    };
+    let password_hint = fg.is_password_focus;
+    p.update(|r| {
+        r.hwnd = fg.hwnd;
+        r.focus_hwnd = fg.focus_hwnd;
+        r.process_name = fg.process_name.clone();
+        r.process_id = fg.process_id;
+        r.window_title = fg.window_title.clone();
+        r.is_elevated = fg.is_elevated;
+        r.is_password = password_hint;
+    });
+    if password_hint {
+        return;
+    }
+    let Ok(el) = focused_element() else {
+        return;
+    };
+    // SAFETY: COM calls on live interface pointers.
+    unsafe {
+        let is_password = el.CurrentIsPassword().map(|b| b.as_bool()).unwrap_or(false);
+        let ctype = el.CurrentControlType().ok().map(|c| control_type_name(c.0));
+        p.update(|r| {
+            r.is_password = is_password;
+            r.focused_control_type = ctype;
+        });
+        if is_password {
+            return;
+        }
+    }
+    let text = read_text_around_caret(&el);
+    p.update(|r| {
+        r.selected_text = text.selected;
+        r.text_before_caret = text.before;
+        r.text_after_caret = text.after;
+    });
+}
+
+#[derive(Default)]
+struct CaretText {
+    selected: Option<String>,
+    before: Option<String>,
+    after: Option<String>,
+}
+
+fn range_text(range: &IUIAutomationTextRange, max: i32) -> Option<String> {
+    // SAFETY: COM call on a live interface pointer; `max` bounds the returned length.
+    let t = unsafe { range.GetText(max) }.ok()?.to_string();
+    (!t.is_empty()).then_some(t)
+}
+
+fn read_text_around_caret(el: &IUIAutomationElement) -> CaretText {
+    // SAFETY: COM calls on live interface pointers throughout.
+    unsafe {
+        if let Ok(unk) = el.GetCurrentPattern(UIA_TextPatternId) {
+            if let Ok(tp) = unk.cast::<IUIAutomationTextPattern>() {
+                let mut out = CaretText::default();
+                // The selection range doubles as the caret when TextPattern2 is missing.
+                let sel = tp.GetSelection().ok().and_then(|arr| {
+                    (arr.Length().unwrap_or(0) > 0)
+                        .then(|| arr.GetElement(0).ok())
+                        .flatten()
+                });
+                if let Some(s) = &sel {
+                    out.selected = range_text(s, SELECTION_READ_CHARS);
+                }
+                let mut caret = None;
+                if let Ok(unk2) = el.GetCurrentPattern(UIA_TextPattern2Id) {
+                    if let Ok(tp2) = unk2.cast::<IUIAutomationTextPattern2>() {
+                        let mut active = BOOL(0);
+                        if let Ok(r) = tp2.GetCaretRange(&mut active) {
+                            caret = Some(r);
+                        }
+                    }
+                }
+                let caret = caret.or(sel);
+                if let Some(c) = caret {
+                    out.before = text_before(&c);
+                    out.after = text_after(&c);
+                    return out;
+                }
+                if out.selected.is_some() {
+                    return out;
+                }
+            }
+        }
+        // ValuePattern fallback: caret position unknown, assume end of value.
+        if let Ok(pat) = value_pattern(el) {
+            if let Ok(v) = pat.CurrentValue() {
+                let v = v.to_string();
+                if !v.is_empty() {
+                    return CaretText {
+                        selected: None,
+                        before: Some(tail_chars(&v, BEFORE_READ_CHARS as usize)),
+                        after: None,
+                    };
+                }
+            }
+        }
+    }
+    CaretText::default()
+}
+
+unsafe fn text_before(caret: &IUIAutomationTextRange) -> Option<String> {
+    let r = caret.Clone().ok()?;
+    r.MoveEndpointByRange(
+        TextPatternRangeEndpoint_End,
+        caret,
+        TextPatternRangeEndpoint_Start,
+    )
+    .ok()?;
+    r.MoveEndpointByUnit(
+        TextPatternRangeEndpoint_Start,
+        TextUnit_Character,
+        -BEFORE_READ_CHARS,
+    )
+    .ok()?;
+    range_text(&r, BEFORE_READ_CHARS)
+}
+
+unsafe fn text_after(caret: &IUIAutomationTextRange) -> Option<String> {
+    let r = caret.Clone().ok()?;
+    r.MoveEndpointByRange(
+        TextPatternRangeEndpoint_Start,
+        caret,
+        TextPatternRangeEndpoint_End,
+    )
+    .ok()?;
+    r.MoveEndpointByUnit(
+        TextPatternRangeEndpoint_End,
+        TextUnit_Character,
+        AFTER_READ_CHARS,
+    )
+    .ok()?;
+    range_text(&r, AFTER_READ_CHARS)
 }
 
 #[cfg(test)]
@@ -144,8 +411,39 @@ mod tests {
     }
 
     #[test]
-    fn capture_context_is_a_stub() {
-        assert!(capture_context(150).is_none());
+    fn control_type_names() {
+        assert_eq!(control_type_name(50004), "Edit");
+        assert_eq!(control_type_name(50030), "Document");
+        assert_eq!(control_type_name(1), "ControlType1");
+    }
+
+    #[test]
+    fn budget_returns_partial_result_from_a_hung_worker() {
+        let t0 = std::time::Instant::now();
+        let (v, done) = run_with_budget::<Vec<u32>>(60, |p| {
+            p.update(|v| v.push(1));
+            std::thread::sleep(Duration::from_millis(1500));
+            p.update(|v| v.push(2));
+        });
+        assert!(!done);
+        assert_eq!(v, vec![1]);
+        assert!(t0.elapsed() < Duration::from_millis(1000));
+    }
+
+    #[test]
+    fn budget_returns_early_when_worker_finishes() {
+        let t0 = std::time::Instant::now();
+        let (v, done) = run_with_budget::<u32>(2000, |p| p.update(|v| *v = 7));
+        assert!(done);
+        assert_eq!(v, 7);
+        assert!(t0.elapsed() < Duration::from_millis(1000));
+    }
+
+    /// Reads the live desktop focus; run manually.
+    #[test]
+    #[ignore = "queries the live focused element"]
+    fn manual_capture_context() {
+        let _ = capture_context(150);
     }
 
     /// Read-only, but depends on the live desktop focus; run manually.
