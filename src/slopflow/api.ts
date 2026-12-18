@@ -4,16 +4,26 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { z } from "zod";
+import { z } from "zod";
 import {
+  AppProfileSchema,
+  ConfusionPairSchema,
   DiagnosticsSchema,
+  DictationRecordSchema,
+  ExportResultSchema,
+  PurgeResultSchema,
   EndpointIdentitySchema,
   LevelMeterSchema,
   ModePlanSchema,
   RecordTestResultSchema,
   SlopFlowSettingsSchema,
   WithheldEventSchema,
+  type AppProfile,
+  type ConfusionPair,
   type Diagnostics,
+  type DictationRecord,
+  type ExportResult,
+  type PurgeResult,
   type EndpointIdentity,
   type LevelMeter,
   type MicProfile,
@@ -37,6 +47,14 @@ export const COMMANDS = {
   setMicProfile: "slopflow_set_mic_profile",
   setQualityMode: "slopflow_set_quality_mode",
   recordTest: "slopflow_record_test",
+  learningListDictations: "slopflow_learning_list_dictations",
+  learningVerify: "slopflow_learning_verify",
+  learningListConfusions: "slopflow_learning_list_confusions",
+  learningApproveConfusion: "slopflow_learning_approve_confusion",
+  learningDeleteConfusion: "slopflow_learning_delete_confusion",
+  learningPurge: "slopflow_learning_purge",
+  learningExport: "slopflow_learning_export",
+  builtinProfiles: "slopflow_builtin_profiles",
 } as const;
 
 export const EVENTS = {
@@ -133,3 +151,54 @@ export const onModeChanged = (handler: (p: ModePlan) => void) =>
 /** `slopflow://withheld` ({ text, reason }). */
 export const onWithheld = (handler: (w: WithheldEvent) => void) =>
   subscribe(EVENTS.withheld, WithheldEventSchema, handler);
+
+// ---- learning / review / profiles (P2-C). Backend not wired yet: expect "unavailable". ----
+
+const VoidSchema = z.unknown();
+
+/** `slopflow_learning_list_dictations({ limit, offset }) -> DictationRecord[]` (newest first) */
+export const listDictations = (limit: number, offset: number) =>
+  call<DictationRecord[]>(
+    COMMANDS.learningListDictations,
+    DictationRecordSchema.array(),
+    { limit, offset },
+  );
+
+/** `slopflow_learning_verify({ id, text }) -> DictationRecord` (sets the verified text) */
+export const verifyDictation = (id: number, text: string) =>
+  call<DictationRecord>(COMMANDS.learningVerify, DictationRecordSchema, {
+    id,
+    text,
+  });
+
+/** `slopflow_learning_list_confusions() -> ConfusionPair[]` */
+export const listConfusions = () =>
+  call<ConfusionPair[]>(
+    COMMANDS.learningListConfusions,
+    ConfusionPairSchema.array(),
+  );
+
+/** `slopflow_learning_approve_confusion({ id, approved }) -> void` */
+export const approveConfusion = (id: number, approved: boolean) =>
+  call<unknown>(COMMANDS.learningApproveConfusion, VoidSchema, {
+    id,
+    approved,
+  });
+
+/** `slopflow_learning_delete_confusion({ id }) -> void` */
+export const deleteConfusion = (id: number) =>
+  call<unknown>(COMMANDS.learningDeleteConfusion, VoidSchema, { id });
+
+/** `slopflow_learning_purge({ olderThanDays }) -> { deleted }` (null = everything) */
+export const purgeLearning = (olderThanDays: number | null) =>
+  call<PurgeResult>(COMMANDS.learningPurge, PurgeResultSchema, {
+    olderThanDays,
+  });
+
+/** `slopflow_learning_export() -> { path }` */
+export const exportLearning = () =>
+  call<ExportResult>(COMMANDS.learningExport, ExportResultSchema);
+
+/** `slopflow_builtin_profiles() -> AppProfile[]` (core::profiles::builtin_profiles) */
+export const getBuiltinProfiles = () =>
+  call<AppProfile[]>(COMMANDS.builtinProfiles, AppProfileSchema.array());

@@ -5,6 +5,11 @@ import assert from "node:assert/strict";
 import { isMissingCommand } from "./api";
 import {
   AirPodsHoldModeSchema,
+  ConfusionPairSchema,
+  DictationRecordSchema,
+  ExportResultSchema,
+  PurgeResultSchema,
+  AppProfileSchema,
   DiagnosticsSchema,
   LevelMeterSchema,
   ModeWarningSchema,
@@ -315,6 +320,88 @@ assert.deepEqual(
   assert.equal(parsed.vram?.source, "nvml");
   assert.equal(parsed.lastLatency?.releaseToPasteMs, 780);
   assert.equal(parsed.warnings?.[0].kind, "autoGaming");
+}
+
+{
+  const stats = {
+    durationMs: 4200,
+    rawSpeechRmsDbfs: -38,
+    speechRmsDbfs: -20,
+    peakDbfs: -3,
+    snrDb: 21.5,
+    speechRatio: 0.7,
+    appliedGainDb: 18,
+    speechRatePerS: 2.9,
+  };
+  const rec = DictationRecordSchema.parse({
+    id: 7,
+    createdAt: 1700000000000,
+    mic: "airPodsHfp",
+    stats,
+    rawAsr: "um hello",
+    cleaned: "Hello",
+    pasted: "Hello ",
+    verified: null,
+    processName: "code.exe",
+    windowTitle: "x",
+    category: "codeEditor",
+    rawWav: null,
+    asrModelId: "m",
+    cleanupModelId: null,
+    mode: "balanced",
+    latency: {
+      captureMs: 1,
+      conditioningMs: 1,
+      asrMs: 1,
+      cleanupMs: 1,
+      pasteMs: 1,
+      releaseToPasteMs: 5,
+      micReadyMs: null,
+    },
+  });
+  assert.equal(rec.category, "codeEditor");
+  assert.equal(rec.verified, null);
+  assert.throws(() => DictationRecordSchema.parse({ ...rec, mode: "turbo" }));
+
+  const pair = ConfusionPairSchema.parse({
+    id: 1,
+    heard: "slop cards",
+    intended: "Slopcards",
+    phoneticSignature: "SLPKRTS",
+    appScope: null,
+    confidence: 0.9,
+    count: 3,
+    lastSeen: 1700000000000,
+    approved: false,
+  });
+  assert.equal(pair.approved, false);
+  assert.throws(() => ConfusionPairSchema.parse({ ...pair, count: "3" }));
+
+  assert.equal(PurgeResultSchema.parse({ deleted: 4 }).deleted, 4);
+  assert.throws(() => PurgeResultSchema.parse({}));
+  assert.equal(
+    ExportResultSchema.parse({ path: "C:\\x.json" }).path,
+    "C:\\x.json",
+  );
+
+  // builtin profile as serde emits it (all defaulted fields present)
+  const prof = AppProfileSchema.parse({
+    id: "builtin-chat",
+    name: "Chat",
+    processNames: ["discord.exe"],
+    titleContains: [],
+    category: "chat",
+    cleanupLevel: null,
+    literal: false,
+    qualityOverride: null,
+    pasteMethod: null,
+    learning: true,
+    contextCapture: true,
+    trailingSpace: true,
+    builtin: true,
+  });
+  assert.equal(prof.builtin, true);
+  assert.throws(() => AppProfileSchema.parse({ ...prof, category: "game" }));
 }
 
 // missing-command detection (Tauri v2 rejection strings)

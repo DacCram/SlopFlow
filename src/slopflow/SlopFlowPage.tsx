@@ -3,9 +3,11 @@ import { SettingsGroup } from "../components/ui/SettingsGroup";
 import { COPY } from "./copy";
 import { DiagnosticsPage } from "./DiagnosticsPage";
 import { SettingsPage } from "./SettingsPage";
+import { ProfilesPage } from "./profiles/ProfilesPage";
+import { ReviewPage } from "./review/ReviewPage";
 import { getSettings } from "./api";
 
-type Tab = "settings" | "diagnostics";
+type Tab = "settings" | "diagnostics" | "review" | "profiles";
 
 export const Placeholder: React.FC<{ message?: string }> = ({ message }) => (
   <div className="rounded-lg border border-line px-4 py-6 text-center">
@@ -31,6 +33,8 @@ export const SlopFlowPage: React.FC = () => {
   const tabs: [Tab, string][] = [
     ["settings", COPY.tabSettings],
     ["diagnostics", COPY.tabDiagnostics],
+    ["review", COPY.tabReview],
+    ["profiles", COPY.tabProfiles],
   ];
 
   return (
@@ -52,7 +56,10 @@ export const SlopFlowPage: React.FC = () => {
         </div>
       </SettingsGroup>
       {available === false && <Placeholder />}
-      {tab === "settings" ? <SettingsPage /> : <DiagnosticsPage />}
+      {tab === "settings" && <SettingsPage />}
+      {tab === "diagnostics" && <DiagnosticsPage />}
+      {tab === "review" && <ReviewPage />}
+      {tab === "profiles" && <ProfilesPage />}
     </div>
   );
 };
