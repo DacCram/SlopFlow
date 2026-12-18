@@ -27,6 +27,7 @@ mod secure_input;
 mod settings;
 mod shortcut;
 mod signal_handle;
+mod slopflow;
 mod system_languages;
 mod transcription_coordinator;
 mod transcription_hook;
@@ -843,7 +844,7 @@ pub fn run(cli_args: CliArgs) {
         )
         .expect("Failed to export typescript bindings");
 
-    let invoke_handler = specta_builder.invoke_handler();
+    let invoke_handler = slopflow::commands::wrap_invoke_handler(specta_builder.invoke_handler());
 
     // The headless path must run as its own instance (see the single-instance
     // note below), not forward to an already-running app.
@@ -975,6 +976,7 @@ pub fn run(cli_args: CliArgs) {
             system_languages::log_system_languages();
 
             specta_builder.mount_events(app);
+            slopflow::init(app);
 
             // Headless one-shot path (`--transcribe-file` / `--list-devices` /
             // `--list-models`): initialize only what transcription needs — the

@@ -147,3 +147,25 @@ Shared rules for every package:
 - **No benchmark numbers exist yet** beyond Handy's published catalog data (BENCHMARKS §1).
 - **The updater cannot install releases** until you generate your own signing key (DECISIONS D-04).
 - **Upstream CI workflows will fail on the fork** if triggered on `main` (missing secrets). P0-CI fixes this. Pushing feature branches does not trigger them.
+
+## Handoff status (2026-12-18, orchestrator paused at usage limit)
+
+- **Phase 0 branch** `claude/laughing-rubin-ft8sf5` (C:\dev\SlopFlow) @ `e0bce82`:
+  - Native MSVC baseline: `cargo test` in src-tauri passed (348 passed / 20 ignored), frontend checks pass, and `tauri dev` launches and runs Parakeet on Vulkan (RTX 4060).
+  - Fixes: tauri-build 2.8.1, Vite watch ignores, log dir.
+  - P0-R: `mainBinaryName` = `slopflow`.
+  - Merged: P0-CI and the P0-A bench scripts.
+  - Release `bun run tauri build` was started from Terminal tab c2. Its log is `C:\dev\slopflow-bench\logs\build.log` (`build.exit` holds the exit code). Not yet verified.
+  - Still to do before merging to `main`:
+    - Full ASR bench: `scripts/bench/asr/run.ps1 -Binary src-tauri\target\release\slopflow.exe`.
+    - P0-B LLM bench: its worker was stopped mid-run; it lives in worktree `.claude/worktrees/agent-a93900c8c9841a188`, so check what it committed.
+    - BENCHMARKS §2–§5.
+    - D-10 lock.
+- **Phase 1 branch** `slopflow/phase-1` (C:\dev\sf-p1):
+  - Merged: P1-A (PTT machine + hook), P1-C (modes, cleanup, validator, VRAM), and Phase 0.
+  - `5876926`: the watchdog now uses the hook's auto-repeat stream (D-08 decided).
+  - WIP (next commit, **not yet compiled**): P1-0 glue. It adds crate path deps, 3 one-line hooks in `lib.rs`, and `slopflow::init` + `slopflow_get_settings/set_settings/get_diagnostics` via `commands::wrap_invoke_handler`.
+  - Compile it outside the MSIX container: `native.ps1 -Step check -Repo C:\dev\sf-p1 -Tag p1`.
+  - Next: `slopflow/hotkey.rs` (install `KeyboardHook` + `PttMachine` + `Watchdog(KeyboardHook::physically_down)` + `SessionWatcher` in the non-headless setup path next to `initialize_core_logic`; route actions to `TranscriptionCoordinator::send_input("transcribe","capslock",pressed,PushToTalk,0)` / `utils::cancel_current_operation`).
+- **Stopped workers** (they may have partial commits in their worktrees under `C:\dev\SlopFlow\.claude\worktrees\`): P1-B (audio/VAD/MicSession/endpoints) and P1-D (paste/focus/clipboard/UIA + UI). Review before merging, or re-dispatch with the same briefs.
+- **Blocked:** CUDA ASR rows. No CUDA toolkit (`nvcc`) is installed.
