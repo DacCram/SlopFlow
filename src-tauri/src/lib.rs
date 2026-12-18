@@ -875,9 +875,9 @@ pub fn run(cli_args: CliArgs) {
                         move |metadata| console_filter.enabled(metadata)
                     }),
                     // File logs respect the user's settings (stored in FILE_LOG_LEVEL atomic)
-                    Target::new(if let Some(data_dir) = portable::data_dir() {
+                    Target::new(if let Some(log_dir) = portable::file_log_dir() {
                         TargetKind::Folder {
-                            path: data_dir.join("logs"),
+                            path: log_dir,
                             file_name: Some("handy".into()),
                         }
                     } else {

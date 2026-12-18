@@ -45,7 +45,9 @@ export default defineConfig(async () => ({
       : undefined,
     watch: {
       // 3. tell vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
+      // SlopFlow: also the root crates workspace `target/` and agent worktrees in `.claude/`
+      // (watching locked build DLLs there crashes the dev server with EBUSY on Windows).
+      ignored: ["**/src-tauri/**", "**/target/**", "**/.claude/**"],
     },
   },
 }));
