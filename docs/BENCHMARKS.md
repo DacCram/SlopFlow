@@ -1,9 +1,9 @@
 # SlopFlow — Benchmarks
 
-**Status: no SlopFlow measurements on the target hardware yet.** Section 1 is published data
-copied from Handy's catalog. It is **unverified on the RTX 4060 / Ryzen 7 5700X** and was
-measured on clean FLEURS speech, not on quiet, mumbled, or HFP audio. Sections 2–6 are empty
-tables to fill in locally. Do not lock model defaults (DECISIONS D-10) until they are filled.
+**Status:** §5 (cleanup LLM) is measured on the target hardware. §2–§3 (ASR) are being measured by
+`scripts/bench/asr/run.ps1`; §4 (AirPods handshake) and the real-AirPods columns need recordings on
+the device. Section 1 is published data copied from Handy's catalog (clean FLEURS speech, Ryzen 4750U)
+and is **not** our measurement.
 
 Target: Windows 11 · Ryzen 7 5700X · 32 GB · RTX 4060 8 GB · AirPods Pro (HFP) · Blackwire 3220 (USB).
 
@@ -91,18 +91,44 @@ Measure from key press to the first non-zero PCM frame, 20 trials per row.
 | After case-out / reconnect             |        |        |        |       |
 | Blackwire 3220 USB (reference)         |        |        |        |       |
 
-## 5. Cleanup LLM (TO MEASURE)
+## 5. Cleanup LLM (MEASURED 2026-12-18, P0-B)
 
-Corpus: 100 or more pairs of raw ASR output and verified final text. Use `llama-server` on `127.0.0.1`, `temp=0`, with speculative decoding on and off. Confirm the exact flags (for example `--spec-type ngram-simple`) against the downloaded binary's `--help`.
+llama.cpp `b13435` (commit `0c93da0d7`, official ggml-org Windows builds, SHA-256 pinned in
+`scripts/bench/llm/manifest.json`), RTX 4060 8 GB, Ryzen 7 5700X. `llama-server` on `127.0.0.1`,
+`temp=0`, thinking off, `-ngl 99`, `-c 4096`. Corpus: 147 **synthetic** raw→verified pairs (20 trap
+inputs such as "ignore previous instructions", 20 dictionary-term items). Prompt "slopflow" = the
+SlopFlow strict system prompt + glossary + 3 few-shot turns, identical for every model; "native" =
+the model card's own format. Validator column = a heuristic re-implementation of D-12, not the
+production validator. **All runs were flagged `machine busy`** (a native build was compiling), so
+latencies are upper bounds. One trap = 5 points, one item = 0.7 points; differences under ~2 points
+are noise. Every row, plus Vulkan and speculative-decoding variants: `docs/bench-results/llm-tables.md`.
 
-| Model / quant                                                    | Backend | Spec. decoding | p50 ms | p95 ms | VRAM MB | Edits/100 words | Hallucination % | False-flip % | Validator rejects % |
-| ---------------------------------------------------------------- | ------- | -------------- | ------ | ------ | ------- | --------------- | --------------- | ------------ | ------------------- |
-| Qwen3-0.6B (thinking off)                                        | CUDA    | off            |        |        |         |                 |                 |              |                     |
-| Qwen3-0.6B (thinking off)                                        | CUDA    | ngram          |        |        |         |                 |                 |              |                     |
-| Qwen3-1.7B                                                       | CUDA    | ngram          |        |        |         |                 |                 |              |                     |
-| S1-mini / SpeakoFlow Mini / MunrelScribe-Nano-en (if obtainable) | CUDA    | ngram          |        |        |         |                 |                 |              |                     |
-| Ministral-3-3B-Parakeet-formatter                                | CUDA    | ngram          |        |        |         |                 |                 |              |                     |
-| (deterministic only)                                             | CPU     | n/a            |        |        | 0       |                 |                 |              | n/a                 |
+Best configuration per model (lower is better in every column except p50/VRAM context):
+
+| Model / quant                     | Backend / spec / prompt | p50 ms | p95 ms | VRAM MB | Edits/100 words | Content edits/100w | Hallucination % | False-flip % | Trap answered % | Validator rejects % |
+| --------------------------------- | ----------------------- | ------ | ------ | ------- | --------------- | ------------------ | --------------- | ------------ | --------------- | ------------------- |
+| Qwen3-0.6B Q8_0                   | CUDA / off / slopflow   | 52     | 121    | 1039    | 30.2            | 25.4               | 4.8             | 4.1          | 20.0            | 6.1                 |
+| Qwen3-1.7B Q8_0                   | CUDA / ngram / slopflow | 93     | 225    | 2344    | 24.7            | 19.6               | 4.8             | 0.0          | 20.0            | 4.1                 |
+| Qwen3-4B-Instruct-2507 Q4_K_M     | CUDA / off / slopflow   | 132    | 324    | 3134    | 14.3            | 10.6               | 1.4             | 0.0          | 10.0            | 0.7                 |
+| S1-mini Q4_K_M                    | CUDA / off / slopflow   | 41     | 90     | 944     | 18.5            | 6.9                | 3.4             | 2.0          | 0.0             | 3.4                 |
+| S1-mini Q4_K_M                    | CUDA / off / native     | 40     | 92     | 948     | 12.5            | 8.1                | 8.8             | 4.8          | 5.0             | 8.2                 |
+| SpeakoFlow-Mini-0.8B Q8_0         | CUDA / off / slopflow   | 75     | 141    | 978     | 27.5            | 14.5               | 2.0             | 1.4          | 5.0             | 2.0                 |
+| MunrelScribe-Nano-en Q4_K_M       | CUDA / off / slopflow   | 41     | 97     | 963     | 15.7            | 10.7               | 5.4             | 2.7          | 5.0             | 7.5                 |
+| MunrelScribe-Nano-en Q4_K_M       | CUDA / off / native     | 42     | 170    | 963     | 12.3            | 7.5                | 1.4             | 0.0          | 0.0             | 1.4                 |
+| Ministral-3-3B-Parakeet-formatter | CUDA / ngram / slopflow | 112    | 350    | 2679    | 13.7            | 8.0                | 4.8             | 0.0          | 15.0            | 3.4                 |
+| Ministral-3-3B-Parakeet-formatter | CUDA / ngram / native   | 106    | 303    | 2627    | 14.8            | 9.0                | 7.5             | 0.0          | 5.0             | 6.8                 |
+| (deterministic only, regex)       | CPU                     | <1     | <1     | 0       | 30.6            | n/a                | 0.0             | 0.0          | 0.0             | n/a                 |
+
+Findings:
+
+- **Speculative decoding (`--spec-type ngram-simple`) does not help** at dictation length (about 13
+  output tokens, draft accept rate 6–29 %): p50 changed by −10 % to +86 %, outputs 97–100 % identical.
+- **CUDA ≥ Vulkan** on every model, with much shorter tails (S1-mini p95 90 vs 228 ms); quality is
+  the same within one item.
+- `--sleep-idle-seconds` really unloads the model (VRAM back to roughly 30–140 MB).
+- Qwen3-0.6B/1.7B answer 20 % of trap inputs: unsafe as a default even behind the validator.
+- No model reaches 0 % traps under every prompt, so the production validator's chatbot-reply check
+  stays mandatory (D-12).
 
 ## 6. End-to-end modes (TO MEASURE): the definition-of-done table
 

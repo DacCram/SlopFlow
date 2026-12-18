@@ -101,19 +101,33 @@ toggles, Caps state never flips, UAC/lock recovery.
   below −60 dBFS. All PROVISIONAL until the quiet/mumble benchmark (BENCHMARKS §3) runs.
 - HFP cold-open latency (400–1500 ms) must be measured on the real AirPods (BENCHMARKS §4).
 
-## D-10 Model defaults — PROVISIONAL (from published data only)
+## D-10 Model defaults — cleanup LLM DECIDED (measured); ASR PROVISIONAL until §2–§3
 
-Based on Handy's catalog (FLEURS English WER, Ryzen 4750U speeds — _not_ our hardware, _not_
-quiet/mumbled audio):
+**Cleanup LLM (BENCHMARKS §5, measured 2026-12-18):** SlopFlow builds its own prompt (glossary,
+learned few-shots, caret context), so models are ranked on the "slopflow" prompt; the ranking puts
+trap answers (chatbot replies pasted into the user's app) first, then false flips, then hallucination.
 
-- Balanced ASR: `parakeet-unified-en-0.6b` (3.99 % WER, fastest-accurate English model, ~0.7 GB Q8).
-  Challenger: `cohere-transcribe-2.0-nano` (4.05 %, faster; always pass `language="en"`).
-- Max Quality ASR: `cohere-transcribe-2.0` (3.27 %, 2.1 B) vs `Qwen3-ASR-1.7B` Q8_0 (3.23 %, slower);
-  `whisper-large-v3-turbo` kept as a mumble-robustness challenger.
-- Gaming (CPU): `parakeet-tdt-0.6b-v2` (CPU-friendly; must measure 5700X latency).
-- Cleanup LLM: compact tier Qwen3-0.6B/1.7B-class (`temp=0`, thinking off); quality tier
-  `Ministral-3-3B-Parakeet-formatter`. Not benchmarked yet.
-  **Rule:** do not hard-lock any default until BENCHMARKS §2–§3 are filled on the target machine.
+- **Balanced:** `S1-mini` Q4_K_M (superwhisper/s1-mini-GGUF): 0 % traps, 2.0 % false flips, 3.4 %
+  hallucination, 6.9 content edits/100 words, p50 41 ms, 0.94 GB. Licence "other": downloaded on
+  demand for personal use, never bundled; review the terms before redistributing.
+  Runner-up: `MunrelScribe-Nano-en` with its **native** prompt (0 traps, 0 false flips, 1.4 %
+  hallucination) — needs a native-prompt mode without glossary/few-shots; revisit with real data.
+- **Max Quality:** `Qwen3-4B-Instruct-2507` Q4_K_M (Apache-2.0): lowest hallucination (1.4 %),
+  0 false flips, 10 % traps (caught by the validator's chatbot-reply check), p50 132 ms, 3.1 GB.
+  `Ministral-3-3B-Parakeet-formatter` answered 15 % of traps with our prompt.
+- **Gaming:** no LLM (deterministic cleanup).
+- **Runtime:** llama.cpp `b13435` official Windows **CUDA 12.4** build (+ cudart), Vulkan build as
+  fallback; CUDA was equal or faster on every model with much shorter p95 tails. Binaries and GGUFs
+  are fetched from the URLs and SHA-256 in `scripts/bench/llm/manifest.json`.
+- **Speculative decoding off by default:** no gain at dictation length (−10 % to +86 % p50).
+- Qwen3-0.6B/1.7B are rejected as defaults (20 % trap answers).
+
+**ASR (provisional, from Handy's published data until BENCHMARKS §2–§3 are filled):**
+
+- Balanced: `parakeet-unified-en-0.6b`; challenger `cohere-transcribe-2.0-nano` (always `language="en"`).
+- Max Quality: `cohere-transcribe-2.0` vs `Qwen3-ASR-1.7B` Q8_0; `whisper-large-v3-turbo` as the
+  mumble-robustness challenger.
+- Gaming (CPU): `parakeet-tdt-0.6b-v2`.
 
 ## D-11 Cleanup LLM runtime: supervised loopback `llama-server` — DECIDED design
 
