@@ -6,10 +6,15 @@
 //! repeats its key-down after the typematic delay and then every repeat period, and the hook
 //! sees every repeat. A held key whose repeats stop has been released (its key-up was lost).
 //!
-//! The tracker only claims "released" on positive evidence:
+//! The tracker only claims "released" on positive evidence, and errs heavily towards "still
+//! held" (a late stop costs a second; an early stop cuts the user off mid-sentence):
 //! * repeats were seen in this hold and none arrived for `period + margin`, or
 //! * this keyboard has auto-repeated the key in an earlier hold (so repeats are known to
 //!   work) and no repeat arrived within `delay + margin` of the press.
+//!
+//! `margin` is large (1.5 s) on purpose. Bluetooth keyboards (the target PC's AULA F75) batch
+//! and delay HID reports, so repeat gaps of several hundred ms occur mid-hold; with the old
+//! 250 ms margin such a gap plus three watchdog ticks synthesized a stop mid-sentence.
 //!
 //! Pressing any other key moves auto-repeat to that key (Windows repeats only the most recent
 //! key-down), so after that the tracker stops judging the hold and the machine falls back to
@@ -19,7 +24,7 @@ use slopflow_core::contracts::Millis;
 
 /// Extra slack on top of the typematic timing before repeats are considered stopped. The
 /// PTT machine additionally needs `watchdog_release_ticks` consecutive "up" samples.
-pub const DEFAULT_MARGIN_MS: Millis = 250;
+pub const DEFAULT_MARGIN_MS: Millis = 1500;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepeatTracker {
@@ -150,7 +155,7 @@ mod tests {
 
     fn tracker() -> RepeatTracker {
         // Windows defaults: delay index 1 (500 ms), speed 31 (~33 ms).
-        RepeatTracker::new(500, 34, 250)
+        RepeatTracker::new(500, 34, DEFAULT_MARGIN_MS)
     }
 
     #[test]
@@ -181,8 +186,8 @@ mod tests {
         r.on_ptt_down(0);
         r.on_ptt_down(500);
         r.on_ptt_down(534);
-        assert!(r.physically_down(534 + 34 + 250));
-        assert!(!r.physically_down(534 + 34 + 251));
+        assert!(r.physically_down(534 + 34 + 1500));
+        assert!(!r.physically_down(534 + 34 + 1501));
     }
 
     #[test]
@@ -192,8 +197,8 @@ mod tests {
         r.on_ptt_down(500); // repeat seen: keyboard repeats Caps Lock
         r.on_ptt_up();
         r.on_ptt_down(10_000);
-        assert!(r.physically_down(10_000 + 750));
-        assert!(!r.physically_down(10_000 + 751));
+        assert!(r.physically_down(10_000 + 500 + 1500));
+        assert!(!r.physically_down(10_000 + 500 + 1501));
     }
 
     #[test]
@@ -216,7 +221,7 @@ mod tests {
         r.on_ptt_up();
         r.on_ptt_down(5_000);
         r.on_ptt_down(5_500);
-        assert!(!r.physically_down(5_500 + 34 + 251));
+        assert!(!r.physically_down(5_500 + 34 + 1501));
     }
 
     #[test]
@@ -225,6 +230,75 @@ mod tests {
         r.on_other_key_down();
         r.on_ptt_down(0);
         r.on_ptt_down(500);
-        assert!(!r.physically_down(500 + 34 + 251));
+        assert!(!r.physically_down(500 + 34 + 1501));
+    }
+
+    // ---- early-cutoff regressions ----
+
+    #[test]
+    fn bluetooth_gap_mid_hold_is_not_a_release() {
+        // Old margin (250 ms) declared "up" after ~284 ms of silence.
+        let mut r = tracker();
+        r.on_ptt_down(0);
+        r.on_ptt_down(500);
+        r.on_ptt_down(534);
+        for gap in [300, 600, 1000, 1500] {
+            assert!(r.physically_down(534 + gap), "gap {gap}");
+        }
+    }
+
+    #[test]
+    fn late_first_repeat_after_known_support_is_not_a_release() {
+        // Bluetooth delays the first repeat well past the typematic delay.
+        let mut r = tracker();
+        r.on_ptt_down(0);
+        r.on_ptt_down(500);
+        r.on_ptt_up();
+        r.on_ptt_down(10_000);
+        assert!(r.physically_down(10_000 + 1200));
+    }
+
+    #[test]
+    fn modifier_or_key_down_mid_hold_never_infers_release() {
+        // Windows moves auto-repeat to the newest key, so the Caps repeats stop for good.
+        let mut r = tracker();
+        r.on_ptt_down(0);
+        r.on_ptt_down(500);
+        r.on_ptt_down(534);
+        r.on_other_key_down();
+        assert!(r.physically_down(534 + 5_000));
+        assert!(r.physically_down(534 + 120_000));
+    }
+
+    #[test]
+    fn other_key_before_first_repeat_never_infers_release() {
+        let mut r = tracker();
+        r.on_ptt_down(0);
+        r.on_ptt_up();
+        r.on_ptt_down(1_000);
+        r.on_ptt_down(1_500); // repeat support known
+        r.on_ptt_up();
+        r.on_ptt_down(20_000);
+        r.on_other_key_down(); // typed during the typematic delay
+        assert!(r.physically_down(20_000 + 10_000));
+    }
+
+    #[test]
+    fn real_key_up_still_ends_the_hold_immediately() {
+        let mut r = tracker();
+        r.on_ptt_down(0);
+        r.on_ptt_down(500);
+        r.on_other_key_down();
+        r.on_ptt_up();
+        assert!(!r.physically_down(501));
+    }
+
+    #[test]
+    fn lost_key_up_is_still_detected_after_long_silence() {
+        let mut r = tracker();
+        r.on_ptt_down(0);
+        r.on_ptt_down(500);
+        r.on_ptt_down(534);
+        assert!(!r.physically_down(534 + 34 + 1501));
     }
 }

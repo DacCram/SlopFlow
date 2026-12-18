@@ -22,6 +22,12 @@
 //! * Chord detection only looks at non-modifier keys; the glue should not forward modifier
 //!   presses as `OtherKeyDown`.
 //! * Double-tap compares the first tap's release time with the second tap's press time.
+//! * Hands-free latch (`double_tap_latch`, hold mode only): tap, then press again within
+//!   `double_tap_window_ms` of the first tap's *press*. The second press starts a dictation that
+//!   stays on after release. While latched the watchdog never stops it, other keys never cancel
+//!   it, and the next press stops it (at the press, swallowing its repeats and release).
+//!   `max_hold_ms` and `SessionInterrupted` still end it. The latch takes precedence over the
+//!   `DoubleTap` escape, which would otherwise consume the same gesture.
 
 use crate::contracts::{
     CancelReason, CapsEscape, HookVerdict, Millis, PttAction, PttConfig, PttInput,
@@ -32,6 +38,10 @@ struct Dictating {
     start: Millis,
     /// Toggle mode: the key has been released at least once since the start press.
     released: bool,
+    /// Hands-free: the key is legitimately up and the next press stops.
+    latched: bool,
+    /// Latched mode: the key is currently physically down (press seen, no release yet).
+    key_down: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -47,6 +57,8 @@ pub struct PttMachine {
     not_down_ticks: u8,
     /// Release time of the last short tap (double-tap escape).
     last_short_tap_up: Option<Millis>,
+    /// Press time of the last short tap (hands-free latch window).
+    last_short_tap_press: Option<Millis>,
 }
 
 impl PttMachine {
@@ -59,6 +71,7 @@ impl PttMachine {
             ignore_next_up: false,
             not_down_ticks: 0,
             last_short_tap_up: None,
+            last_short_tap_press: None,
         }
     }
 
@@ -71,12 +84,18 @@ impl PttMachine {
         self.dictating.is_some()
     }
 
+    /// True while a hands-free (double-tap latched) dictation is running.
+    pub fn is_latched(&self) -> bool {
+        self.dictating.is_some_and(|d| d.latched)
+    }
+
     /// Press time of the current dictation, if any.
     pub fn held_since(&self) -> Option<Millis> {
         self.dictating.map(|d| d.start)
     }
 
-    /// Whether the glue should keep the watchdog ticking.
+    /// Whether the glue should keep the watchdog ticking. Stays true while latched: the
+    /// watchdog never stops a latched dictation, but its ticks are what enforce `max_hold_ms`.
     pub fn needs_watchdog(&self) -> bool {
         self.dictating.is_some() || self.phys_held
     }
@@ -89,7 +108,13 @@ impl PttMachine {
     }
 
     fn double_tap_escape(&self) -> bool {
-        matches!(self.cfg.escape, CapsEscape::DoubleTap | CapsEscape::Both) && !self.cfg.toggle_mode
+        matches!(self.cfg.escape, CapsEscape::DoubleTap | CapsEscape::Both)
+            && !self.cfg.toggle_mode
+            && !self.latch_enabled()
+    }
+
+    fn latch_enabled(&self) -> bool {
+        self.cfg.double_tap_latch && !self.cfg.toggle_mode
     }
 
     fn reset_idle(&mut self) {
@@ -110,7 +135,7 @@ impl PttMachine {
                 let mut actions = vec![];
                 if let Some(d) = self.dictating {
                     let in_window = t.saturating_sub(d.start) < u64::from(self.cfg.min_hold_ms);
-                    if in_window && !d.released {
+                    if in_window && !d.released && !d.latched {
                         // Caps used as a modifier / user typing: abort silently, keep tracking
                         // the physical key so repeats and the KeyUp are swallowed.
                         self.dictating = None;
@@ -141,6 +166,7 @@ impl PttMachine {
                 // The key-up may happen on the other desktop and never reach us.
                 self.ignore_next_up = was_down;
                 self.passthrough_down = false;
+                self.last_short_tap_press = None;
                 (PassThrough, actions)
             }
             PttInput::FocusChanged { .. } => (PassThrough, vec![]),
@@ -154,6 +180,26 @@ impl PttMachine {
         }
         self.ignore_next_up = false;
         if let Some(d) = self.dictating {
+            if d.latched {
+                if d.key_down {
+                    return (Swallow, vec![]); // auto-repeat of the latching press
+                }
+                // Next press while latched: stop at the press so it feels instant.
+                self.dictating = None;
+                self.phys_held = true;
+                self.not_down_ticks = 0;
+                self.last_short_tap_press = None;
+                self.last_short_tap_up = None;
+                let held = u32::try_from(t.saturating_sub(d.start)).unwrap_or(u32::MAX);
+                return (
+                    Swallow,
+                    vec![PttAction::StopAndTranscribe {
+                        t,
+                        held_ms: held,
+                        synthesized_release: false,
+                    }],
+                );
+            }
             if self.cfg.toggle_mode && d.released {
                 // Second press stops the toggle session.
                 self.dictating = None;
@@ -171,9 +217,16 @@ impl PttMachine {
             self.passthrough_down = true;
             return (PassThrough, vec![]);
         }
+        let latch = self.latch_enabled()
+            && self
+                .last_short_tap_press
+                .is_some_and(|p| t.saturating_sub(p) <= u64::from(self.cfg.double_tap_window_ms));
+        self.last_short_tap_press = None;
         self.dictating = Some(Dictating {
             start: t,
             released: false,
+            latched: latch,
+            key_down: true,
         });
         self.not_down_ticks = 0;
         (Swallow, vec![PttAction::StartDictation { t }])
@@ -186,6 +239,13 @@ impl PttMachine {
             return (PassThrough, vec![]);
         }
         if let Some(d) = self.dictating {
+            if d.latched {
+                if let Some(dd) = self.dictating.as_mut() {
+                    dd.key_down = false;
+                }
+                self.not_down_ticks = 0;
+                return (Swallow, vec![]);
+            }
             if self.cfg.toggle_mode {
                 if let Some(dd) = self.dictating.as_mut() {
                     dd.released = true;
@@ -197,6 +257,18 @@ impl PttMachine {
             self.not_down_ticks = 0;
             let held = t.saturating_sub(d.start);
             let mut actions = vec![self.stop_or_cancel(t, held, false)];
+            self.last_short_tap_press = if self.latch_enabled()
+                && matches!(
+                    actions[0],
+                    PttAction::Cancel {
+                        reason: CancelReason::ShortTap,
+                        ..
+                    }
+                ) {
+                Some(d.start)
+            } else {
+                None
+            };
             if matches!(actions[0], PttAction::Cancel { .. }) && self.double_tap_escape() {
                 let window = u64::from(self.cfg.double_tap_window_ms);
                 match self.last_short_tap_up {
@@ -241,10 +313,14 @@ impl PttMachine {
             let held = t.saturating_sub(d.start);
             if held >= u64::from(self.cfg.max_hold_ms) {
                 // Key may still be down: keep swallowing until its KeyUp / a confirmed release.
+                // A latched key is up (unless its latching press is still held).
                 self.dictating = None;
-                self.phys_held = true;
+                self.phys_held = !d.latched || d.key_down;
                 self.not_down_ticks = 0;
                 return vec![self.stop_or_cancel(t, held, true)];
+            }
+            if d.latched {
+                return vec![]; // hands-free: only max_hold, the next press or an interrupt end it
             }
             if lost {
                 if self.cfg.toggle_mode {
@@ -458,6 +534,7 @@ mod tests {
     fn double_tap_toggles_real_caps() {
         let mut p = PttMachine::new(PttConfig {
             escape: CapsEscape::DoubleTap,
+            double_tap_latch: false,
             ..Default::default()
         });
         p.on_input(down(0));
@@ -475,6 +552,7 @@ mod tests {
     fn double_tap_outside_window_does_not_toggle() {
         let mut p = PttMachine::new(PttConfig {
             escape: CapsEscape::Both,
+            double_tap_latch: false,
             ..Default::default()
         });
         p.on_input(down(0));
@@ -486,7 +564,10 @@ mod tests {
 
     #[test]
     fn double_tap_disabled_by_default_escape() {
-        let mut p = m();
+        let mut p = PttMachine::new(PttConfig {
+            double_tap_latch: false,
+            ..Default::default()
+        });
         p.on_input(down(0));
         p.on_input(up(80));
         p.on_input(down(150));
@@ -498,6 +579,7 @@ mod tests {
     fn double_tap_does_not_chain_into_triple() {
         let mut p = PttMachine::new(PttConfig {
             escape: CapsEscape::DoubleTap,
+            double_tap_latch: false,
             ..Default::default()
         });
         for base in [0u64, 200] {
@@ -780,5 +862,254 @@ mod tests {
         assert!(p.needs_watchdog());
         p.on_input(up(1000));
         assert!(!p.needs_watchdog());
+    }
+
+    // ---- hands-free double-tap latch ----
+
+    fn latched_machine() -> PttMachine {
+        let mut p = m();
+        p.on_input(down(0));
+        p.on_input(up(80)); // tap 1: silent cancel
+        let (v, a) = p.on_input(down(200)); // tap 2 press: latch
+        assert_eq!(v, Swallow);
+        assert_eq!(a, vec![PttAction::StartDictation { t: 200 }]);
+        p
+    }
+
+    #[test]
+    fn double_tap_latches_and_release_does_not_stop() {
+        let mut p = latched_machine();
+        assert!(p.is_latched());
+        let (v, a) = p.on_input(up(260));
+        assert_eq!(v, Swallow);
+        assert!(a.is_empty());
+        assert!(p.is_active() && p.is_latched());
+    }
+
+    #[test]
+    fn latched_repeats_are_swallowed_and_next_press_stops() {
+        let mut p = latched_machine();
+        for i in 1..10 {
+            let (v, a) = p.on_input(down(200 + i * 33));
+            assert_eq!(v, Swallow);
+            assert!(a.is_empty());
+        }
+        p.on_input(up(900));
+        let (v, a) = p.on_input(down(4200));
+        assert_eq!(v, Swallow);
+        assert_eq!(
+            a,
+            vec![PttAction::StopAndTranscribe {
+                t: 4200,
+                held_ms: 4000,
+                synthesized_release: false
+            }]
+        );
+        assert!(!p.is_active() && !p.is_latched());
+        // its repeats and release are swallowed and start nothing
+        let (v, a) = p.on_input(down(4600));
+        assert_eq!(v, Swallow);
+        assert!(a.is_empty());
+        let (v, a) = p.on_input(up(4700));
+        assert_eq!(v, Swallow);
+        assert!(a.is_empty());
+        assert!(!p.needs_watchdog());
+        assert!(!p.is_active());
+    }
+
+    #[test]
+    fn stop_press_does_not_start_a_new_dictation_or_chain() {
+        let mut p = latched_machine();
+        p.on_input(up(260));
+        p.on_input(down(3000)); // stop
+        p.on_input(up(3050));
+        // a quick follow-up press is a plain new first tap, not a latch
+        let (_, a) = p.on_input(down(3100));
+        assert_eq!(a, vec![PttAction::StartDictation { t: 3100 }]);
+        assert!(!p.is_latched());
+    }
+
+    #[test]
+    fn latched_ignores_other_keys_and_focus() {
+        let mut p = latched_machine();
+        let (v, a) = p.on_input(PttInput::OtherKeyDown { t: 210, vk: 0x41 });
+        assert_eq!(v, PassThrough);
+        assert!(a.is_empty());
+        p.on_input(up(260));
+        assert!(p
+            .on_input(PttInput::OtherKeyDown { t: 300, vk: 0x41 })
+            .1
+            .is_empty());
+        assert!(p.on_input(PttInput::FocusChanged { t: 400 }).1.is_empty());
+        assert!(p.is_latched());
+    }
+
+    #[test]
+    fn latched_watchdog_never_stops() {
+        let mut p = latched_machine();
+        p.on_input(up(260));
+        for i in 0..50 {
+            assert!(p.on_input(tick(300 + i * 100, false)).1.is_empty());
+        }
+        assert!(p.is_latched());
+        assert!(p.needs_watchdog()); // ticks still needed to enforce max_hold
+    }
+
+    #[test]
+    fn latched_watchdog_with_key_still_held_never_stops() {
+        let mut p = latched_machine();
+        for i in 0..10 {
+            assert!(p.on_input(tick(300 + i * 100, false)).1.is_empty());
+        }
+        assert!(p.is_latched());
+    }
+
+    #[test]
+    fn latched_max_hold_ends_it() {
+        let mut p = PttMachine::new(PttConfig {
+            max_hold_ms: 10_000,
+            ..Default::default()
+        });
+        p.on_input(down(0));
+        p.on_input(up(80));
+        p.on_input(down(200));
+        p.on_input(up(260));
+        let (_, a) = p.on_input(tick(10_200, false));
+        assert_eq!(
+            a,
+            vec![PttAction::StopAndTranscribe {
+                t: 10_200,
+                held_ms: 10_000,
+                synthesized_release: true
+            }]
+        );
+        assert!(!p.is_active());
+        assert!(!p.needs_watchdog()); // key is up: nothing to swallow
+                                      // next press starts fresh
+        assert_eq!(p.on_input(down(11_000)).1.len(), 1);
+    }
+
+    #[test]
+    fn latched_session_interrupt_cancels() {
+        let mut p = latched_machine();
+        let (_, a) = p.on_input(PttInput::SessionInterrupted { t: 900 });
+        assert!(matches!(
+            a[0],
+            PttAction::Cancel {
+                reason: CancelReason::SessionInterrupted,
+                silent: false,
+                ..
+            }
+        ));
+        assert!(!p.is_active());
+    }
+
+    #[test]
+    fn second_tap_outside_window_does_not_latch() {
+        let mut p = m();
+        p.on_input(down(0));
+        p.on_input(up(80));
+        let (_, a) = p.on_input(down(301));
+        assert_eq!(a, vec![PttAction::StartDictation { t: 301 }]);
+        assert!(!p.is_latched());
+        // exactly at the window edge latches
+        let mut p = m();
+        p.on_input(down(0));
+        p.on_input(up(80));
+        p.on_input(down(300));
+        assert!(p.is_latched());
+    }
+
+    #[test]
+    fn real_hold_then_press_does_not_latch() {
+        let mut p = m();
+        p.on_input(down(0));
+        p.on_input(up(1000)); // a normal dictation
+        p.on_input(down(1100));
+        assert!(!p.is_latched());
+    }
+
+    #[test]
+    fn latch_disabled_falls_back_to_double_tap_escape() {
+        let mut p = PttMachine::new(PttConfig {
+            escape: CapsEscape::DoubleTap,
+            double_tap_latch: false,
+            ..Default::default()
+        });
+        p.on_input(down(0));
+        p.on_input(up(80));
+        p.on_input(down(200));
+        assert!(!p.is_latched());
+        let (_, a) = p.on_input(up(270));
+        assert_eq!(a[1], PttAction::ToggleRealCapsLock);
+    }
+
+    #[test]
+    fn latch_takes_precedence_over_double_tap_escape() {
+        let mut p = PttMachine::new(PttConfig {
+            escape: CapsEscape::Both,
+            ..Default::default()
+        });
+        p.on_input(down(0));
+        p.on_input(up(80));
+        p.on_input(down(200));
+        assert!(p.is_latched());
+        let (_, a) = p.on_input(up(270));
+        assert!(a.is_empty()); // no ToggleRealCapsLock
+    }
+
+    #[test]
+    fn shift_caps_as_second_press_escapes_instead_of_latching() {
+        // Shift+Caps as the second press escapes instead of latching.
+        let mut p = m();
+        p.on_input(down(0));
+        p.on_input(up(80));
+        let (v, a) = p.on_input(PttInput::KeyDown {
+            t: 200,
+            mods: SHIFT,
+            injected: false,
+        });
+        assert_eq!(v, PassThrough);
+        assert!(a.is_empty());
+        assert!(!p.is_latched());
+    }
+
+    #[test]
+    fn triple_tap_latches_then_stops_without_chaining() {
+        let mut p = m();
+        p.on_input(down(0));
+        p.on_input(up(60));
+        assert_eq!(p.on_input(down(150)).1.len(), 1); // latch
+        p.on_input(up(200));
+        let (_, a) = p.on_input(down(300)); // third press stops
+        assert!(is_stop(&a[0]));
+        p.on_input(up(350));
+        assert!(!p.is_active());
+        // fourth press is a fresh first tap
+        let (_, a) = p.on_input(down(2000));
+        assert_eq!(a.len(), 1);
+        assert!(!p.is_latched());
+    }
+
+    #[test]
+    fn toggle_mode_never_latches() {
+        let mut p = PttMachine::new(PttConfig {
+            toggle_mode: true,
+            ..Default::default()
+        });
+        p.on_input(down(0));
+        p.on_input(up(50));
+        p.on_input(down(100)); // stops the toggle session (ShortTap silent cancel)
+        assert!(!p.is_latched());
+    }
+
+    #[test]
+    fn chord_cancel_does_not_arm_latch() {
+        let mut p = m();
+        p.on_input(down(0));
+        p.on_input(PttInput::OtherKeyDown { t: 50, vk: 0x41 });
+        p.on_input(up(80));
+        p.on_input(down(200));
+        assert!(!p.is_latched());
     }
 }
